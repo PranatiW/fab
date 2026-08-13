@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluation Dashboard — Teacher Only</title>
+<style>
+
+/* system fonts only — no external font fetch, avoids load-time delay */
+:root{
+  --bg:#10151c; --panel:#1a222c; --panel-2:#212b37; --line:#2c3644;
+  --amber:#f5a623; --amber-dim:#3a2f18;
+  --text:#e9edf2; --muted:#8b98a8;
+  --good:#4ade80; --bad:#f87171; --info:#60a5fa;
+  --mono:'SF Mono', 'Consolas', 'Monaco', monospace; --disp:'Segoe UI', system-ui, -apple-system, sans-serif; --body:system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:radial-gradient(circle at 15% 0%, #172029 0%, transparent 45%), radial-gradient(circle at 100% 100%, #17222b 0%, transparent 40%), var(--bg);
+  color:var(--text); font-family:var(--body); min-height:100vh; padding:28px 16px 64px;
+}
+.wrap{max-width:1120px;margin:0 auto;}
+.private-banner{
+  background:var(--amber-dim);border:1px solid var(--amber);color:var(--amber);
+  font-family:var(--mono);font-size:12px;letter-spacing:.04em;
+  padding:10px 16px;border-radius:8px;margin-bottom:18px;text-align:center;
+}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);margin-bottom:8px;}
+h1{font-family:var(--disp);font-size:clamp(22px,4vw,30px);margin:0 0 6px;letter-spacing:-0.01em;}
+.sub{color:var(--muted);font-size:13.5px;margin-bottom:22px;line-height:1.5;}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px;}
+
+.entry-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+select, input[type=text], input[type=number]{
+  background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+  font-family:var(--mono);font-size:14px;padding:10px 12px;border-radius:8px;outline:none;
+}
+select:focus, input:focus{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-dim);}
+button{font-family:var(--body);font-weight:600;font-size:13.5px;border:none;border-radius:8px;padding:10px 18px;cursor:pointer;transition:filter .12s ease, transform .12s ease;}
+button:active{transform:scale(.97);}
+.btn-primary{background:var(--amber);color:#1a1206;}
+.btn-primary:hover{filter:brightness(1.08);}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed;}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--line);}
+.btn-ghost:hover{color:var(--text);border-color:var(--muted);}
+.btn-small{padding:6px 12px;font-size:12px;}
+.btn-good{background:var(--good);color:#062910;}
+
+.lca-tabs{display:flex;gap:8px;margin-bottom:16px;}
+.lca-tab{
+  font-family:var(--mono);font-weight:600;font-size:13px;padding:9px 18px;border-radius:8px;
+  border:1px solid var(--line);background:var(--panel-2);color:var(--muted);cursor:pointer;
+}
+.lca-tab.active{background:var(--amber);color:#1a1206;border-color:var(--amber);}
+.lca-tab.disabled{opacity:.4;cursor:not-allowed;}
+
+.stat-strip{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:16px;}
+.stat{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:110px;}
+.stat .num{font-family:var(--disp);font-size:22px;font-weight:700;}
+.stat .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:2px;}
+
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{
+  font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+  text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);
+}
+td{padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:middle;}
+tr:hover td{background:rgba(255,255,255,0.02);}
+tr.absent-row td{opacity:.45;}
+.stud-name{font-weight:600;}
+.stud-prn{font-family:var(--mono);font-size:11px;color:var(--muted);}
+.tag{display:inline-block;font-family:var(--mono);font-size:9.5px;border-radius:10px;padding:1px 6px;margin-left:4px;color:var(--bad);border:1px solid var(--bad);}
+.mark-select{width:56px;padding:5px 6px;font-size:13px;}
+.check-wrap{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);margin-top:4px;}
+.total-cell{font-family:var(--disp);font-weight:700;font-size:15px;}
+.total-good{color:var(--good);}
+.total-mid{color:var(--amber);}
+.total-low{color:var(--bad);}
+.viva-btn{background:var(--info);color:#06131f;padding:6px 12px;font-size:12px;}
+.viva-score{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:3px;}
+.attend-toggle{display:flex;gap:6px;}
+.attend-btn{font-family:var(--mono);font-size:11px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:var(--muted);cursor:pointer;}
+.attend-btn.present.active{background:var(--good);color:#062910;border-color:var(--good);}
+.attend-btn.absent.active{background:var(--bad);color:#2a0a0a;border-color:var(--bad);}
+
+.batch-select-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.batch-btn{background:var(--panel-2);border:1px solid var(--line);color:var(--text);padding:10px 20px;border-radius:8px;font-family:var(--mono);font-weight:600;font-size:14px;cursor:pointer;}
+.batch-btn.active{background:var(--amber);color:#1a1206;border-color:var(--amber);}
+
+.hidden{display:none !important;}
+.table-scroll{overflow-x:auto;}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(8,11,15,0.85);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:640px;width:100%;max-height:90vh;overflow-y:auto;padding:28px;}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;}
+.modal-header h2{font-family:var(--disp);font-size:20px;margin:0;}
+.viva-timer{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--amber);border:1.5px solid var(--amber);border-radius:20px;padding:6px 16px;}
+.viva-timer.low{color:var(--bad);border-color:var(--bad);}
+.q-card{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;}
+.q-text{font-weight:600;margin-bottom:12px;font-size:14.5px;}
+.opt-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;margin-bottom:6px;border:1px solid transparent;}
+.opt-row:hover{background:rgba(255,255,255,0.03);}
+.opt-row.selected{border-color:var(--amber);background:var(--amber-dim);}
+.opt-row input{accent-color:var(--amber);}
+.viva-result{text-align:center;padding:20px;}
+.viva-result .score{font-family:var(--disp);font-size:44px;color:var(--amber);}
+
+/* ===== CCA-specific additions ===== */
+
+/* system fonts only — no external font fetch, avoids load-time delay */
+
+:root{
+  --bg:#10151c; --panel:#1a222c; --panel-2:#212b37; --line:#2c3644;
+  --amber:#f5a623; --amber-dim:#3a2f18;
+  --text:#e9edf2; --muted:#8b98a8;
+  --good:#4ade80; --bad:#f87171; --info:#60a5fa;
+  --mono:'SF Mono', 'Consolas', 'Monaco', monospace; --disp:'Segoe UI', system-ui, -apple-system, sans-serif; --body:system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:radial-gradient(circle at 15% 0%, #172029 0%, transparent 45%), radial-gradient(circle at 100% 100%, #17222b 0%, transparent 40%), var(--bg);
+  color:var(--text); font-family:var(--body); min-height:100vh; padding:28px 16px 64px;
+}
+.wrap{max-width:1180px;margin:0 auto;}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);margin-bottom:8px;}
+h1{font-family:var(--disp);font-size:clamp(22px,4vw,30px);margin:0 0 6px;letter-spacing:-0.01em;}
+.sub{color:var(--muted);font-size:13.5px;margin-bottom:22px;line-height:1.5;}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px;}
+
+.entry-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+select, input[type=text], input[type=number]{
+  background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+  font-family:var(--mono);font-size:14px;padding:10px 12px;border-radius:8px;outline:none;
+}
+select:focus, input:focus{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-dim);}
+button{font-family:var(--body);font-weight:600;font-size:13.5px;border:none;border-radius:8px;padding:10px 18px;cursor:pointer;transition:filter .12s ease, transform .12s ease;}
+button:active{transform:scale(.97);}
+.btn-primary{background:var(--amber);color:#1a1206;}
+.btn-primary:hover{filter:brightness(1.08);}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed;}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--line);}
+.btn-ghost:hover{color:var(--text);border-color:var(--muted);}
+.btn-small{padding:6px 12px;font-size:12px;}
+.btn-good{background:var(--good);color:#062910;}
+
+.stat-strip{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:16px;}
+.stat{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:110px;}
+.stat.warn{border-color:var(--bad);}
+.stat .num{font-family:var(--disp);font-size:22px;font-weight:700;}
+.stat.warn .num{color:var(--bad);}
+.stat .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:2px;}
+
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{
+  font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+  text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);
+}
+td{padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:middle;}
+tr:hover td{background:rgba(255,255,255,0.02);}
+tr.absent-row td{opacity:.45;}
+.stud-name{font-weight:600;}
+.stud-prn{font-family:var(--mono);font-size:11px;color:var(--muted);}
+.tag{display:inline-block;font-family:var(--mono);font-size:9.5px;border-radius:10px;padding:1px 6px;margin-left:4px;}
+.unconfirmed-tag{color:var(--bad);border:1px solid var(--bad);}
+.leader-tag{color:var(--amber);border:1px solid var(--amber);}
+.nogroup-tag{color:var(--bad);border:1px solid var(--bad);}
+.case-badge{
+  display:block;font-family:var(--mono);font-size:10.5px;color:var(--info);
+  background:rgba(96,165,250,0.08);border:1px solid rgba(96,165,250,0.3);
+  border-radius:6px;padding:3px 7px;margin-top:3px;line-height:1.4;
+}
+.mark-select{width:56px;padding:5px 6px;font-size:13px;}
+.check-wrap{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);margin-top:4px;}
+.total-cell{font-family:var(--disp);font-weight:700;font-size:15px;}
+.total-good{color:var(--good);}
+.total-mid{color:var(--amber);}
+.total-low{color:var(--bad);}
+.viva-btn{background:var(--info);color:#06131f;padding:6px 12px;font-size:12px;}
+.viva-score{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:3px;}
+.attend-toggle{display:flex;gap:6px;}
+.attend-btn{
+  font-family:var(--mono);font-size:11px;padding:5px 10px;border-radius:6px;
+  border:1px solid var(--line);background:var(--panel-2);color:var(--muted);cursor:pointer;
+}
+.attend-btn.present.active{background:var(--good);color:#062910;border-color:var(--good);}
+.attend-btn.absent.active{background:var(--bad);color:#2a0a0a;border-color:var(--bad);}
+
+.batch-select-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.private-banner{
+  background:var(--amber-dim);border:1px solid var(--amber);color:var(--amber);
+  font-family:var(--mono);font-size:12px;letter-spacing:.04em;
+  padding:10px 16px;border-radius:8px;margin-bottom:18px;text-align:center;
+}
+.lca-tabs{display:flex;gap:8px;margin-bottom:16px;}
+.lca-tab{font-family:var(--mono);font-weight:600;font-size:13px;padding:9px 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--muted);cursor:pointer;}
+.lca-tab.active{background:var(--amber);color:#1a1206;border-color:var(--amber);}
+.lca-tab.disabled{opacity:.4;cursor:not-allowed;}
+.batch-btn{
+  background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+  padding:10px 20px;border-radius:8px;font-family:var(--mono);font-weight:600;font-size:14px;cursor:pointer;
+}
+.batch-btn.active{background:var(--amber);color:#1a1206;border-color:var(--amber);}
+
+.hidden{display:none !important;}
+.table-scroll{overflow-x:auto;}
+
+/* FAQ */
+.faq-item{border-bottom:1px solid var(--line);padding:12px 0;}
+.faq-q{font-weight:600;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:14px;}
+.faq-a{color:var(--muted);font-size:13.5px;margin-top:8px;line-height:1.6;display:none;}
+.faq-item.open .faq-a{display:block;}
+.faq-item.open .faq-arrow{transform:rotate(180deg);}
+.faq-arrow{transition:transform .15s ease;color:var(--amber);}
+
+/* ===== modal ===== */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(8,11,15,0.85);backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;
+}
+.modal{
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  max-width:640px;width:100%;max-height:90vh;overflow-y:auto;padding:28px;
+}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;}
+.modal-header h2{font-family:var(--disp);font-size:20px;margin:0;}
+.viva-timer{
+  font-family:var(--mono);font-size:20px;font-weight:700;color:var(--amber);
+  border:1.5px solid var(--amber);border-radius:20px;padding:6px 16px;
+}
+.viva-timer.low{color:var(--bad);border-color:var(--bad);}
+.q-card{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;}
+.q-text{font-weight:600;margin-bottom:12px;font-size:14.5px;}
+.opt-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;margin-bottom:6px;border:1px solid transparent;}
+.opt-row:hover{background:rgba(255,255,255,0.03);}
+.opt-row.selected{border-color:var(--amber);background:var(--amber-dim);}
+.opt-row input{accent-color:var(--amber);}
+.viva-result{text-align:center;padding:20px;}
+.viva-result .score{font-family:var(--disp);font-size:44px;color:var(--amber);}
+
+.launch-wrap{max-width:720px;margin:0 auto;padding-top:60px;text-align:center;}
+.launch-cards{display:flex;gap:20px;justify-content:center;flex-wrap:wrap;margin-top:32px;}
+.launch-card{
+  background:var(--panel);border:1.5px solid var(--line);border-radius:16px;
+  padding:36px 40px;cursor:pointer;transition:border-color .15s ease, transform .12s ease;
+  width:240px;
+}
+.launch-card:hover{border-color:var(--amber);transform:translateY(-3px);}
+.launch-card .icon{font-family:var(--disp);font-size:34px;font-weight:700;color:var(--amber);margin-bottom:10px;}
+.launch-card .title{font-family:var(--disp);font-size:20px;font-weight:700;margin-bottom:6px;}
+.launch-card .desc{font-size:12.5px;color:var(--muted);line-height:1.5;}
+.back-link{
+  position:fixed;top:18px;left:18px;z-index:40;
+  font-family:var(--mono);font-size:12px;color:var(--muted);
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  padding:8px 14px;cursor:pointer;
+}
+.back-link:hover{color:var(--amber);border-color:var(--amber);}
+</style>
+</head>
+<body>
+
+<script>
+if (!window.storage) {
+  window.storage = {
+    async get(key, shared) {
+      const v = localStorage.getItem(key);
+      return v !== null ? { key, value: v, shared } : null;
+    },
+    async set(key, value, shared) {
+      localStorage.setItem(key, value);
+      return { key, value, shared };
+    },
+    async delete(key, shared) {
+      localStorage.removeItem(key);
+      return { key, deleted: true, shared };
+    },
+    async list(prefix, shared) {
+      const keys = Object.keys(localStorage).filter(k => k.startsWith(prefix || ''));
+      return { keys, prefix, shared };
+    }
+  };
+}
+</script>
+
+<!-- ACCESS GATE -->
+<div class="wrap launch-wrap" id="gateScreen">
+  <div class="private-banner">🔒 TEACHER TOOL</div>
+  <div class="eyebrow">CCD 2026 — Evaluation Suite</div>
+  <h1>Enter access code</h1>
+  <div class="sub">This tool is private. Enter the access code to continue.</div>
+  <div class="entry-row" style="justify-content:center;margin-top:20px;">
+    <input type="password" id="gateCodeInput" name="gate_field_1" placeholder="Access code" autocomplete="new-password" style="text-align:center;">
+    <button class="btn-primary" onclick="checkGateCode()">Unlock</button>
+  </div>
+  <div class="error" id="gateError" style="margin-top:10px;"></div>
+</div>
+
+<!-- LANDING SCREEN -->
+<div class="wrap launch-wrap hidden" id="landingScreen">
+  <div class="private-banner">🔒 TEACHER TOOL</div>
+  <div class="eyebrow">CCD 2026 — Evaluation Suite</div>
+  <h1>Which evaluation are you running?</h1>
+  <div class="sub">Pick one — you can switch back anytime with the button in the top-left corner.</div>
+  <div class="launch-cards">
+    <div class="launch-card" onclick="launchApp('lca')">
+      <div class="icon">LCA</div>
+      <div class="title">LCA SERIES</div>
+    </div>
+    <div class="launch-card" onclick="launchApp('cca')">
+      <div class="icon">CCA</div>
+      <div class="title">CCA SERIES</div>
+    </div>
+  </div>
+</div>
+
+<div class="back-link hidden" id="backLink" onclick="showLanding()">← Back to LCA / CCA select</div>
+
+<div id="lcaApp" class="hidden">
+
+<script>
+if (!window.storage) {
+  window.storage = {
+    async get(key, shared) {
+      const v = localStorage.getItem(key);
+      return v !== null ? { key, value: v, shared } : null;
+    },
+    async set(key, value, shared) {
+      localStorage.setItem(key, value);
+      return { key, value, shared };
+    },
+    async delete(key, shared) {
+      localStorage.removeItem(key);
+      return { key, deleted: true, shared };
+    },
+    async list(prefix, shared) {
+      const keys = Object.keys(localStorage).filter(k => k.startsWith(prefix || ''));
+      return { keys, prefix, shared };
+    }
+  };
+}
+</script>
+<div class="wrap">
+
+  <div class="private-banner">🔒 TEACHER TOOL</div>
+  <button class="btn-ghost btn-small" onclick="showLanding()" style="margin-bottom:16px;">← Back to LCA / CCA Select</button>
+
+  <div class="eyebrow">CCD 2026 — LCA Series</div>
+  <h1>LCA Evaluation Dashboard</h1>
+  <div class="sub">Attendance (1) + Online Doc (3) + Hardcopy File (2) + MCQ Round (4) = 10 marks.</div>
+
+  <div class="lca-tabs">
+    <button class="lca-tab active" id="lcatab_LCA1" onclick="L_selectLCA('LCA1')">LCA 1</button>
+    <button class="lca-tab disabled" title="Add later">LCA 2 (add later)</button>
+    <button class="lca-tab disabled" title="Add later">LCA 3 (add later)</button>
+  </div>
+
+  <div class="panel">
+    <div class="batch-select-row" id="L_batchButtons"></div>
+    <div class="entry-row" style="margin-top:6px;">
+      <label style="font-family:var(--mono);font-size:12px;color:var(--muted);">Date Conducted:</label>
+      <input type="date" id="L_dateConductedInput" onchange="L_onDateChange()">
+      <input type="text" id="L_customBatchInput" placeholder="Add a new batch e.g. J2">
+      <button class="btn-ghost btn-small" onclick="L_addCustomBatch()">Add Batch</button>
+    </div>
+  </div>
+
+  <div id="L_statStrip" class="stat-strip"></div>
+
+  <div class="panel" id="L_tableWrap" style="display:none;">
+    <div class="table-scroll">
+      <table id="L_studentTable">
+        <thead>
+          <tr>
+            <th style="min-width:170px;">Student</th>
+            <th>Attendance<br>(0–1)</th>
+            <th>Online Doc<br>(0–3)</th>
+            <th>Hardcopy<br>(0–2)</th>
+            <th>MCQ Round<br>(0–4)</th>
+            <th>Total<br>/10</th>
+          </tr>
+        </thead>
+        <tbody id="L_studentTbody"></tbody>
+      </table>
+    </div>
+    <div class="entry-row" style="margin-top:16px;">
+      <button class="btn-ghost" onclick="L_exportCSV()">Export CSV</button>
+      <button class="btn-ghost" onclick="L_addManualStudent()">+ Add Student to This Batch</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="modal-overlay hidden" id="L_vivaOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="L_vivaStudentName">MCQ Round</h2>
+      <div class="viva-timer" id="L_vivaTimer">1:00</div>
+    </div>
+    <div id="L_vivaBody"></div>
+  </div>
+</div>
+
+<script>
+const L_CURRENT_LCA = 'LCA1';
+const L_MCQ_TIME_SECONDS = 60; // 1 minute
+const L_MCQ_QUESTION_COUNT = 4; // 4 marks
+
+const L_STUDENTS_SEED = {"B1": [{"prn": 1262241726, "name": "Chakraborty Sudipta Suman", "unconfirmed": false}, {"prn": 1262241734, "name": "Chavan Ajinkya Kailas", "unconfirmed": false}, {"prn": 1262241741, "name": "Dighe Aryan Rahul", "unconfirmed": false}, {"prn": 1262241747, "name": "Shetty Shlok Bhujang", "unconfirmed": false}, {"prn": 1262241772, "name": "More Anushka Nitesh", "unconfirmed": false}, {"prn": 1262241786, "name": "Prasad Mohit Mathur", "unconfirmed": false}, {"prn": 1262241798, "name": "Sutar Viraj Ramesh", "unconfirmed": false}, {"prn": 1262241818, "name": "Raghojiwar Omkar Satish", "unconfirmed": false}, {"prn": 1262241819, "name": "Chaudhari Dhiraj Bansilal", "unconfirmed": false}, {"prn": 1262241829, "name": "Hatewar Roopam Kamlesh", "unconfirmed": false}, {"prn": 1262241834, "name": "Patil Vedant Ranjeet", "unconfirmed": false}, {"prn": 1262241835, "name": "Bhoske Priyanka Santosh", "unconfirmed": false}, {"prn": 1262241838, "name": "Loni Nupur Amarnath", "unconfirmed": false}, {"prn": 1262241841, "name": "Yadav Harsh Sunil", "unconfirmed": false}, {"prn": 1262241842, "name": "Naik Atharav Anand", "unconfirmed": false}, {"prn": 1262241846, "name": "Mehta Nupur Amit", "unconfirmed": false}, {"prn": 1262241859, "name": "Bhale Omkar Jayant", "unconfirmed": false}, {"prn": 1262241886, "name": "Shinde Ananya Amol", "unconfirmed": false}, {"prn": 1262241889, "name": "Ingle Soham Yashwant", "unconfirmed": false}, {"prn": 1262241905, "name": "Jain Siddhav -", "unconfirmed": false}, {"prn": 1262241909, "name": "Singh Harshit Kumar", "unconfirmed": false}, {"prn": 1262241917, "name": "Agarwal Yug Chetan", "unconfirmed": false}, {"prn": 1262241929, "name": "Chaure Devang Prasanna", "unconfirmed": false}, {"prn": 1262241933, "name": "Choudhary Umesh Govind", "unconfirmed": false}, {"prn": 1262241941, "name": "Shinde Ira Bajirao", "unconfirmed": false}, {"prn": 1262241942, "name": "Wasmatkar Aditya Suryakant", "unconfirmed": false}, {"prn": 1262241949, "name": "Chikte Yadnik Dattatraya", "unconfirmed": false}, {"prn": 1262241952, "name": "Babu Amrudh Sudheer", "unconfirmed": false}, {"prn": 1262241954, "name": "Pawar Arya Deepak", "unconfirmed": false}, {"prn": 1262241970, "name": "Pendse Mandar Mukund", "unconfirmed": false}, {"prn": 1262241984, "name": "Shukla Mahek Bhavesh", "unconfirmed": false}, {"prn": 1262241985, "name": "Vairava Varadh Vijay", "unconfirmed": false}, {"prn": 1262241986, "name": "Sanghavi Jinay Ajay", "unconfirmed": false}], "B2": [{"prn": 1262241998, "name": "Upadhye Rohan Pushkar", "unconfirmed": false}, {"prn": 1262242010, "name": "Agrawal Chirayu Ashish", "unconfirmed": false}, {"prn": 1262242013, "name": "Varpe Dnyanesh Rahul", "unconfirmed": false}, {"prn": 1262242015, "name": "Tandon Kushagra -", "unconfirmed": false}, {"prn": 1262242030, "name": "Anis Aafiya -", "unconfirmed": false}, {"prn": 1262242058, "name": "Agrawal Yatharth -", "unconfirmed": false}, {"prn": 1262242060, "name": "Zagade Ayush Satyavijay", "unconfirmed": false}, {"prn": 1262242074, "name": "Ushir Atharva Kiran", "unconfirmed": false}, {"prn": 1262242085, "name": "Wankhede Aarohi Sanjay", "unconfirmed": false}, {"prn": 1262242086, "name": "Nirfarake Aditya Ganesh", "unconfirmed": false}, {"prn": 1262242107, "name": "Kapadnis Param Padmakar", "unconfirmed": false}, {"prn": 1262242113, "name": "Shinde Aditi Sanjay", "unconfirmed": false}, {"prn": 1262242146, "name": "Sanap Ananya Jayant", "unconfirmed": false}, {"prn": 1262242151, "name": "Soral Smiti -", "unconfirmed": false}, {"prn": 1262242157, "name": "Ramteke Ayan Balwant", "unconfirmed": false}, {"prn": 1262242182, "name": "Ingale Aayush Rajesh", "unconfirmed": false}, {"prn": 1262242185, "name": "Patil Soham Atul", "unconfirmed": false}, {"prn": 1262242187, "name": "Sancheti Naman -", "unconfirmed": false}, {"prn": 1262242210, "name": "Kamani Achyut Chetanbhai", "unconfirmed": false}, {"prn": 1262242224, "name": "Bakshi Soham Mukund", "unconfirmed": false}, {"prn": 1262242239, "name": "Kulkarni Raj Ujjwal", "unconfirmed": false}, {"prn": 1262242249, "name": "Datir Himanshu Mahindra", "unconfirmed": false}, {"prn": 1262242253, "name": "Monteiro Brendon Savio", "unconfirmed": false}, {"prn": 1262242263, "name": "Jena Bhanupriya -", "unconfirmed": false}, {"prn": 1262242265, "name": "Patil Utkarsha Udaysing", "unconfirmed": false}, {"prn": 1262242302, "name": "Goyal Aaryaman -", "unconfirmed": false}, {"prn": 1262242304, "name": "Maniyar Ayush Umesh", "unconfirmed": false}, {"prn": 1262242309, "name": "Jha Prathamesh Rajeev", "unconfirmed": false}, {"prn": 1262242322, "name": "Ali Mir Zahed", "unconfirmed": false}, {"prn": 1262242331, "name": "Mulla Manaal Valeed", "unconfirmed": false}, {"prn": 1262250630, "name": "Pawar Ishwari Rahul", "unconfirmed": false}, {"prn": 1272250832, "name": "Bhelke Varad Sachin", "unconfirmed": false}, {"prn": 1272251417, "name": "More Krish Shailendra", "unconfirmed": false}], "F1": [{"prn": 1262242624, "name": "Joshi Kavya -", "unconfirmed": false}, {"prn": 1272250864, "name": "Maral Manav Dilip", "unconfirmed": false}, {"prn": 1272250865, "name": "Hare Kapil Rahul", "unconfirmed": false}, {"prn": 1272250869, "name": "Harpude Piyush Ananta", "unconfirmed": false}, {"prn": 1272250870, "name": "Kale Gauri Ranjit", "unconfirmed": false}, {"prn": 1272250873, "name": "Jagdale Amit Raju", "unconfirmed": false}, {"prn": 1272250874, "name": "Nisar Priyansh Jiten", "unconfirmed": false}, {"prn": 1272250877, "name": "Pathak Girish Deepak", "unconfirmed": false}, {"prn": 1272250881, "name": "Kasar Om Shailesh", "unconfirmed": false}, {"prn": 1272250886, "name": "Patil Arpita Ishwar", "unconfirmed": false}, {"prn": 1272250899, "name": "Makvana Darshan Paresh", "unconfirmed": false}, {"prn": 1272250901, "name": "Inamdar Raihan Altaf", "unconfirmed": false}, {"prn": 1272250905, "name": "Kulkarni Siddharth Subhash", "unconfirmed": false}, {"prn": 1272250906, "name": "Mankar Akshat Ganesh", "unconfirmed": false}, {"prn": 1272250908, "name": "Zaveri Pankil Amol", "unconfirmed": false}, {"prn": 1272250909, "name": "Uttekar Rohan Rajendra", "unconfirmed": false}, {"prn": 1272250910, "name": "Gazeekhan Ayaan Anjum", "unconfirmed": false}, {"prn": 1272250919, "name": "Singh Shruti Padam Raj", "unconfirmed": false}, {"prn": 1272250923, "name": "Bhise Shardul Sanjay", "unconfirmed": false}, {"prn": 1272250926, "name": "Thakar Praharsh Pradeep", "unconfirmed": false}, {"prn": 1272250931, "name": "Dhole Ritika Sachin", "unconfirmed": false}, {"prn": 1272250949, "name": "Khasnis Atharv Prasad", "unconfirmed": false}, {"prn": 1272250968, "name": "Choudhary Shravani Ajay", "unconfirmed": false}, {"prn": 1272250970, "name": "Dhumal Kalyani Ranjit", "unconfirmed": false}, {"prn": 1272250975, "name": "Alhat Gayatri Sameer", "unconfirmed": false}, {"prn": 1272250979, "name": "Ghorpade Aaditya Sachin", "unconfirmed": false}, {"prn": 1272250982, "name": "Mawani Roshan Ganapt", "unconfirmed": false}, {"prn": 1272250983, "name": "Pokale Vedant Ganesh", "unconfirmed": false}, {"prn": 1272250984, "name": "Deshpande Vaidehi Anand", "unconfirmed": false}, {"prn": 1272251253, "name": "Nikam Shreyas Khanderao", "unconfirmed": false}, {"prn": 1272251328, "name": "Hase Abhijeet Laxmikant", "unconfirmed": false}, {"prn": 1272251364, "name": "Patil Vishwaraj Sanjay", "unconfirmed": false}, {"prn": 1272251414, "name": "Gajera Nisarg Hiteshbhai", "unconfirmed": false}, {"prn": 1272251416, "name": "Lanjewar Kaushik Nittin", "unconfirmed": false}, {"prn": 1272251418, "name": "Patil Shahu Khaserao", "unconfirmed": false}, {"prn": 1272251420, "name": "Mhatre Siddhesh Mangesh", "unconfirmed": false}], "F2": [{"prn": 1262241043, "name": "Shetty Vishruth Yogish", "unconfirmed": false}, {"prn": 1262241045, "name": "Nadimpalli Aditya -", "unconfirmed": false}, {"prn": 1262241204, "name": "Bhingare Aditya Arjun", "unconfirmed": false}, {"prn": 1262241473, "name": "Patel Jay Shaileshkumar", "unconfirmed": false}, {"prn": 1262241921, "name": "Agarwal Raj Jagpal", "unconfirmed": false}, {"prn": 1262241962, "name": "Raj Ankit -", "unconfirmed": false}, {"prn": 1262242034, "name": "Kapse Chinmay Kantilal", "unconfirmed": false}, {"prn": 1262242117, "name": "Chavan Vedika Ameet", "unconfirmed": false}, {"prn": 1262242221, "name": "Kuril Shruti -", "unconfirmed": false}, {"prn": 1262242379, "name": "Dhruve Shahil Tusharbhai", "unconfirmed": false}, {"prn": 1262242395, "name": "Gaikwad Atharva Anudeep", "unconfirmed": false}, {"prn": 1262242415, "name": "Ithape Aaryan Mahesh", "unconfirmed": false}, {"prn": 1262242594, "name": "Bonde Pritam Mahesh", "unconfirmed": false}, {"prn": 1262243373, "name": "Bembde Ajay Shivaji", "unconfirmed": false}, {"prn": 1262250023, "name": "Kanaiya Rutva Mitulbhai", "unconfirmed": false}, {"prn": 1262250420, "name": "Bhujbal Payal Anil", "unconfirmed": false}, {"prn": 1262252218, "name": "Daphalapurkar Samarth Sanjay", "unconfirmed": false}, {"prn": 1272250807, "name": "Gatagat Jay Santosh", "unconfirmed": false}, {"prn": 1272250817, "name": "Karale Pradyum Pravin", "unconfirmed": false}, {"prn": 1272250841, "name": "Landge Ishwari Yogesh", "unconfirmed": false}, {"prn": 1272250850, "name": "Jondhale Vedant Deepak", "unconfirmed": false}, {"prn": 1272250851, "name": "Kale Rucha Chintamani", "unconfirmed": false}, {"prn": 1272250853, "name": "Bagul Jay Mahendra", "unconfirmed": false}, {"prn": 1272250862, "name": "Inamdar Vaishnavi Vaibhav", "unconfirmed": false}, {"prn": 1272250872, "name": "Erande Anish Ranjeet", "unconfirmed": false}, {"prn": 1272250884, "name": "Aglawe Tanvi Prashant", "unconfirmed": false}, {"prn": 1272250897, "name": "Mahabaleshwarkar Shreeya Yadavendra", "unconfirmed": false}, {"prn": 1272250912, "name": "Gole Vedant Sanjay", "unconfirmed": false}, {"prn": 1272250947, "name": "Shinde Sumit Shivaji", "unconfirmed": false}, {"prn": 1272250951, "name": "Dalvi Soham Abhijeet", "unconfirmed": false}, {"prn": 1272250973, "name": "Gundurwar Pranav Narayan", "unconfirmed": false}, {"prn": 1272250980, "name": "Mane Shivani Ramkisan", "unconfirmed": false}], "J2": [{"prn": 1262240717, "name": "Kavi Vallabh Sandeep", "unconfirmed": false}, {"prn": 1262240751, "name": "Deshmukh Kaustubh Rajesh", "unconfirmed": false}, {"prn": 1262241181, "name": "Khatri Krishika -", "unconfirmed": false}, {"prn": 1262241277, "name": "Holkar Shashwat -", "unconfirmed": false}, {"prn": 1262241767, "name": "Zavar Vaishnavi Deepak", "unconfirmed": false}, {"prn": 1262241822, "name": "Chowgule Sonakshi Vikrant", "unconfirmed": false}, {"prn": 1262241872, "name": "Rathi Atharva Ankush", "unconfirmed": false}, {"prn": 1262241877, "name": "Barad Suyash Sachin", "unconfirmed": false}, {"prn": 1262242084, "name": "Sarda Avani Rajkumar", "unconfirmed": false}, {"prn": 1262242235, "name": "Tomar Aditi -", "unconfirmed": false}, {"prn": 1262242270, "name": "Mehta Anshita -", "unconfirmed": false}, {"prn": 1262242281, "name": "Munagavalasa Ramaneesh -", "unconfirmed": false}, {"prn": 1262242316, "name": "Pandey Akshat -", "unconfirmed": false}, {"prn": 1262242364, "name": "Hajgude Smit -", "unconfirmed": false}, {"prn": 1262242400, "name": "Samui Tattwam -", "unconfirmed": false}, {"prn": 1262242676, "name": "Tapkir Siddharth Vikas", "unconfirmed": false}, {"prn": 1262242739, "name": "Bhardwaj Akshansh Manoj", "unconfirmed": false}, {"prn": 1262242742, "name": "Jayaraman Srushti -", "unconfirmed": false}, {"prn": 1262242950, "name": "Shelke Anshuman Shyam", "unconfirmed": false}, {"prn": 1262243070, "name": "Dosi Yachi -", "unconfirmed": false}, {"prn": 1262243417, "name": "Pagar Aryan Pankaj", "unconfirmed": false}, {"prn": 1262243431, "name": "Singh Abhinandan -", "unconfirmed": false}, {"prn": 1262243726, "name": "Katke Ajinkya Shivaji", "unconfirmed": false}, {"prn": 1262243751, "name": "Pandey Shlok -", "unconfirmed": false}, {"prn": 1262250021, "name": "Pangare Atharva Milind", "unconfirmed": false}, {"prn": 1262252367, "name": "Jadhav Omkar -", "unconfirmed": false}, {"prn": 1262252575, "name": "Dhumal Shivba Vishnu", "unconfirmed": false}, {"prn": 1262253398, "name": "Patil Rushikesh Vijay", "unconfirmed": false}, {"prn": 1262254156, "name": "Kowdiki Aaditi Ravikumar", "unconfirmed": false}, {"prn": 1272250815, "name": "Rambhia Kunwar Amit", "unconfirmed": false}, {"prn": 1272250818, "name": "Yogi Onkar Shailesh", "unconfirmed": false}, {"prn": 1272250824, "name": "Joshi Shalvi Satish", "unconfirmed": false}, {"prn": 1272250944, "name": "Chincholkar Aditya Nishant", "unconfirmed": false}, {"prn": 1272251419, "name": "Shourya Shobhit Sanjay Kumar Sinha", "unconfirmed": false}]};
+let L_STUDENTS = {};
+let L_currentBatch = null;
+
+/* Practical/video-based MCQ bank (EC2, S3, RDS/MariaDB, CRUD, security groups) */
+/* LCA-specific bank — strictly tied to the EC2 / S3 / RDS / MariaDB practical.
+   This is deliberately different from the CCA bank (architecture/case-study
+   reasoning) so students never see overlapping questions between the two. */
+const L_MCQ_BANK = [
+  {q:"Which AWS service is a virtual server used to run applications?", opts:["S3","EC2","RDS","IAM"], ans:1},
+  {q:"Which AWS service is primarily used for object/file storage?", opts:["EC2","VPC","S3","RDS"], ans:2},
+  {q:"Which AWS service provides a managed relational database?", opts:["RDS","EC2","Lambda","S3"], ans:0},
+  {q:"What does RDS stand for?", opts:["Remote Data Server","Relational Database Service","Rapid Deployment Service","Region Database System"], ans:1},
+  {q:"Which client is commonly used to connect to a MariaDB/MySQL RDS instance from EC2?", opts:["ftp client","mariadb client","ssh client","http client"], ans:1},
+  {q:"To allow EC2 to reach an RDS database, what usually needs to be updated?", opts:["The EC2 key pair","The RDS Security Group inbound rules","The S3 bucket policy","The IAM password"], ans:1},
+  {q:"Which AWS feature controls which IP addresses can access an EC2/RDS instance?", opts:["Security Group","S3 Bucket","IAM Role","Auto Scaling Group"], ans:0},
+  {q:"What is the purpose of a CIDR value like 0.0.0.0/0 in a security group rule?", opts:["Blocks all traffic","Allows traffic from any IP address","Allows traffic only from AWS","Encrypts the connection"], ans:1},
+  {q:"Why is a key pair used when launching an EC2 instance?", opts:["To encrypt the database","To securely connect/SSH into the instance","To create S3 buckets","To assign an IP address"], ans:1},
+  {q:"What is the main advantage of RDS over self-hosting a database on EC2?", opts:["It's always free","AWS handles backups, patching and maintenance","It doesn't need a security group","It only supports NoSQL"], ans:1},
+  {q:"Which command shows all databases in MariaDB/MySQL?", opts:["LIST DATABASES;","SHOW DATABASES;","GET DATABASES;","DISPLAY DATABASES;"], ans:1},
+  {q:"Which command is used to select a database before working with its tables?", opts:["SELECT DATABASE","USE","OPEN","SET DATABASE"], ans:1},
+  {q:"Which SQL command is used to add new rows to a table?", opts:["SELECT","INSERT","UPDATE","DELETE"], ans:1},
+  {q:"Which SQL command is used to read/fetch data from a table?", opts:["SELECT","INSERT","DROP","ALTER"], ans:0},
+  {q:"Which SQL command modifies existing rows in a table?", opts:["INSERT","UPDATE","CREATE","DELETE"], ans:1},
+  {q:"Which SQL command removes rows from a table?", opts:["DROP","DELETE","TRUNCATE TABLE","REMOVE"], ans:1},
+  {q:"Which command permanently removes an entire table structure and its data?", opts:["DELETE TABLE","DROP TABLE","REMOVE TABLE","CLEAR TABLE"], ans:1},
+  {q:"Which command displays the structure/columns of a table?", opts:["SHOW STRUCTURE","DESC","INFO TABLE","VIEW TABLE"], ans:1},
+  {q:"Which command permanently deletes an entire database and all its tables?", opts:["DELETE DATABASE","DROP DATABASE","REMOVE DATABASE","CLEAR DATABASE"], ans:1},
+  {q:"What is the correct syntax to create a new database in MariaDB?", opts:["NEW DATABASE db_name;","CREATE DATABASE db_name;","MAKE DATABASE db_name;","ADD DATABASE db_name;"], ans:1},
+  {q:"What does the PRIMARY KEY constraint ensure for a column?", opts:["Values can repeat","Each value is unique and identifies the row","The column stores text only","The column is always empty"], ans:1},
+  {q:"Which data type would you use to store a person's name in MariaDB?", opts:["INT","VARCHAR","BOOLEAN","DATE"], ans:1},
+  {q:"In an EC2+S3+RDS setup, where does the application's backend code actually execute?", opts:["S3","RDS","EC2","Security Group"], ans:2},
+  {q:"What must you download when launching a new EC2 instance in order to connect to it later?", opts:["A bucket policy","The private key (.pem) file","An RDS endpoint","A VPC ID"], ans:1},
+  {q:"Which of the following is needed to connect to an RDS instance from the command line?", opts:["The RDS endpoint (host address)","The EC2 AMI ID","An S3 bucket name","A CloudFront distribution ID"], ans:0},
+  {q:"What happens if you try to connect to RDS from EC2 without updating the RDS security group?", opts:["It connects instantly","The connection times out / fails","RDS deletes itself","EC2 restarts automatically"], ans:1},
+  {q:"Which of these correctly filters rows where department equals 'Cloud'?", opts:["SELECT * FROM students WHERE department = 'Cloud';","SELECT * FROM students SET department = 'Cloud';","FILTER students BY department = 'Cloud';","GET students WHERE department = 'Cloud';"], ans:0},
+  {q:"Which command would you use to count the total number of rows in a table?", opts:["SELECT COUNT(*) FROM table_name;","COUNT TABLE table_name;","SELECT TOTAL FROM table_name;","SUM(*) FROM table_name;"], ans:0},
+];
+
+function L_initStudents(){
+  L_STUDENTS = JSON.parse(JSON.stringify(L_STUDENTS_SEED));
+  Object.keys(L_STUDENTS).forEach(b => L_addBatchButton(b));
+}
+function L_selectLCA(which){ /* placeholder for future LCA2/LCA3 */ }
+
+function L_addBatchButton(batch){
+  const wrap = document.getElementById('L_batchButtons');
+  if(document.getElementById('L_batchbtn_'+batch)) return;
+  const btn = document.createElement('button');
+  btn.className = 'batch-btn';
+  btn.id = 'L_batchbtn_'+batch;
+  btn.textContent = batch;
+  btn.onclick = () => L_selectBatch(batch);
+  wrap.appendChild(btn);
+}
+function L_addCustomBatch(){
+  const val = document.getElementById('L_customBatchInput').value.trim().toUpperCase();
+  if(!val) return;
+  if(!L_STUDENTS[val]) L_STUDENTS[val] = [];
+  L_addBatchButton(val);
+  document.getElementById('L_customBatchInput').value = '';
+  L_selectBatch(val);
+}
+let L_BATCH_CACHE = {};   // { prn: record } for the currently open batch — kept in memory
+let L_BATCH_DATE = '';
+
+function L_batchStorageKey(batch){ return `lca:${L_CURRENT_LCA}:blob:${batch}`; }
+
+function L_defaultRecord(){
+  return { attendance:'present', docMarks:'', docSubmitted:false, hcMarks:'', hcSubmitted:false, vivaMarks:'', vivaLog:[], date:'' };
+}
+
+async function L_selectBatch(batch){
+  L_currentBatch = batch;
+  document.querySelectorAll('.batch-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('L_batchbtn_'+batch).classList.add('active');
+  document.getElementById('L_tableWrap').style.display = 'block';
+
+  // ONE network call loads every student's data for this batch at once
+  try{
+    const res = await window.storage.get(L_batchStorageKey(batch), true);
+    const blob = res ? JSON.parse(res.value) : { records: {}, date: '' };
+    L_BATCH_CACHE = blob.records || {};
+    L_BATCH_DATE = blob.date || '';
+  }catch(e){
+    L_BATCH_CACHE = {};
+    L_BATCH_DATE = '';
+  }
+  document.getElementById('L_dateConductedInput').value = L_BATCH_DATE;
+  L_renderTable();
+}
+
+async function L_persistBatch(){
+  try{
+    await window.storage.set(L_batchStorageKey(L_currentBatch), JSON.stringify({ records: L_BATCH_CACHE, date: L_BATCH_DATE }), true);
+  }catch(e){ console.error('save failed', e); }
+}
+
+async function L_onDateChange(){
+  if(!L_currentBatch) return;
+  L_BATCH_DATE = document.getElementById('L_dateConductedInput').value;
+  await L_persistBatch();
+}
+
+function L_getRecord(prn){
+  return L_BATCH_CACHE[prn] || L_defaultRecord();
+}
+
+function L_renderTable(){
+  const tbody = document.getElementById('L_studentTbody');
+  const students = L_STUDENTS[L_currentBatch] || [];
+  const rows = students.map(s => ({ s, rec: L_getRecord(s.prn) }));
+  tbody.innerHTML = '';
+  rows.forEach(({s, rec}) => tbody.appendChild(L_buildRow(s, rec)));
+  L_updateStatStrip(rows);
+}
+
+function L_updateStatStrip(rows){
+  const strip = document.getElementById('L_statStrip');
+  const total = rows.length;
+  const present = rows.filter(r => r.rec.attendance !== 'absent').length;
+  const evaluated = rows.filter(r => r.rec.attendance==='absent' || (r.rec.docMarks!=='' && r.rec.hcMarks!=='' && r.rec.vivaMarks!=='')).length;
+  const avg = rows.length ? (rows.reduce((a,r)=> a + L_totalMarks(r.rec), 0) / rows.length).toFixed(1) : '0.0';
+  strip.innerHTML = `
+    <div class="stat"><div class="num">${total}</div><div class="lbl">Students</div></div>
+    <div class="stat"><div class="num">${present}</div><div class="lbl">Present</div></div>
+    <div class="stat"><div class="num">${evaluated}</div><div class="lbl">Fully Evaluated</div></div>
+    <div class="stat"><div class="num">${avg}</div><div class="lbl">Avg / 10</div></div>`;
+}
+
+function L_totalMarks(rec){
+  if(rec.attendance === 'absent') return 0;
+  const attendanceMark = 1;
+  const d = parseFloat(rec.docMarks) || 0;
+  const h = parseFloat(rec.hcMarks) || 0;
+  const v = parseFloat(rec.vivaMarks) || 0;
+  return attendanceMark+d+h+v;
+}
+
+function L_buildRow(s, rec){
+  const tr = document.createElement('tr');
+  tr.id = 'L_row_'+s.prn;
+  if(rec.attendance === 'absent') tr.classList.add('absent-row');
+
+  const nameTd = document.createElement('td');
+  nameTd.innerHTML = `<div class="stud-name">${s.name}${s.unconfirmed?'<span class="tag">confirm batch</span>':''}</div><div class="stud-prn">${s.prn}</div>`;
+  tr.appendChild(nameTd);
+
+  const attTd = document.createElement('td');
+  attTd.innerHTML = `<div class="attend-toggle">
+      <button class="attend-btn present ${rec.attendance!=='absent'?'active':''}" onclick="L_setAttendance('${s.prn}','present')">P</button>
+      <button class="attend-btn absent ${rec.attendance==='absent'?'active':''}" onclick="L_setAttendance('${s.prn}','absent')">A</button>
+    </div>
+    <div class="viva-score">${rec.attendance==='absent'?'0':'1'}/1 mark</div>`;
+  tr.appendChild(attTd);
+
+  const disabled = rec.attendance === 'absent';
+  tr.appendChild(L_marksCell(s.prn, 'L_docMarks', rec.docMarks, 3, 'L_docSubmitted', rec.docSubmitted, 'Submitted', disabled));
+  tr.appendChild(L_marksCell(s.prn, 'L_hcMarks', rec.hcMarks, 2, 'L_hcSubmitted', rec.hcSubmitted, 'Submitted', disabled));
+
+  const vivaTd = document.createElement('td');
+  vivaTd.innerHTML = `
+    <select class="mark-select" id="L_viva_${s.prn}" ${disabled?'disabled':''} onchange="L_onMarkChange('${s.prn}')">
+      ${['',0,1,2,3].map(v => `<option value="${v}" ${String(v)===String(rec.vivaMarks)?'selected':''}>${v===''?'—':v}</option>`).join('')}
+    </select>
+    <div><button class="viva-btn" ${disabled?'disabled':''} onclick="L_openViva(${s.prn})">Start MCQ</button></div>
+    <div class="viva-score" id="L_vivalog_${s.prn}">${rec.vivaLog && rec.vivaLog.length ? `Last: ${rec.vivaLog[rec.vivaLog.length-1].score}/${L_MCQ_QUESTION_COUNT}` : ''}</div>`;
+  tr.appendChild(vivaTd);
+
+  const totalTd = document.createElement('td');
+  totalTd.id = 'L_total_'+s.prn;
+  totalTd.className = 'total-cell';
+  L_renderTotal(totalTd, rec);
+  tr.appendChild(totalTd);
+  return tr;
+}
+
+function L_marksCell(prn, marksKey, marksVal, max, subKey, subVal, subLabel, disabled){
+  const td = document.createElement('td');
+  const opts = [''];
+  for(let i=0;i<=max;i++) opts.push(i);
+  td.innerHTML = `
+    <select class="mark-select" id="${marksKey}_${prn}" ${disabled?'disabled':''} onchange="L_onMarkChange('${prn}')">
+      ${opts.map(v => `<option value="${v}" ${String(v)===String(marksVal)?'selected':''}>${v===''?'—':v}</option>`).join('')}
+    </select>
+    <div class="check-wrap">
+      <input type="checkbox" id="${subKey}_${prn}" ${subVal?'checked':''} ${disabled?'disabled':''} onchange="L_onMarkChange('${prn}')">
+      <label for="${subKey}_${prn}">${subLabel}</label>
+    </div>`;
+  return td;
+}
+
+function L_renderTotal(td, rec){
+  const t = L_totalMarks(rec);
+  td.textContent = t.toFixed(1) + '/10';
+  td.className = 'total-cell ' + (t>=8 ? 'total-good' : t>=5 ? 'total-mid' : 'total-low');
+}
+
+async function L_setAttendance(prn, status){
+  const rec = L_getRecord(prn);
+  rec.attendance = status;
+  rec.date = document.getElementById('L_dateConductedInput').value || rec.date || '';
+  L_BATCH_CACHE[prn] = rec;
+  await L_persistBatch();
+  L_renderTable();
+}
+
+async function L_onMarkChange(prn){
+  const existing = L_getRecord(prn);
+  const rec = {
+    attendance: existing.attendance || 'present',
+    docMarks: document.getElementById('L_docMarks_'+prn).value,
+    docSubmitted: document.getElementById('L_docSubmitted_'+prn).checked,
+    hcMarks: document.getElementById('L_hcMarks_'+prn).value,
+    hcSubmitted: document.getElementById('L_hcSubmitted_'+prn).checked,
+    vivaMarks: document.getElementById('L_viva_'+prn).value,
+    vivaLog: existing.vivaLog || [],
+    date: document.getElementById('L_dateConductedInput').value
+  };
+  L_BATCH_CACHE[prn] = rec;
+  await L_persistBatch();
+  L_renderTotal(document.getElementById('L_total_'+prn), rec);
+}
+
+function L_addManualStudent(){
+  const name = prompt("Student name:");
+  if(!name) return;
+  const prn = prompt("Student PRN / Roll No.:");
+  if(!prn) return;
+  L_STUDENTS[L_currentBatch].push({prn: prn, name: name, unconfirmed: false});
+  L_renderTable();
+}
+
+async function L_exportCSV(){
+  const students = L_STUDENTS[L_currentBatch] || [];
+  let csv = "Date Conducted,PRN,Name,Attendance,Attendance Mark (1),Online Doc (3),Doc Submitted,Hardcopy (2),Hardcopy Submitted,MCQ (4),Total (10)\n";
+  for(const s of students){
+    const rec = L_getRecord(s.prn);
+    const t = L_totalMarks(rec);
+    const attMark = rec.attendance==='absent'?0:1;
+    csv += `${rec.date||''},${s.prn},"${s.name}",${rec.attendance},${attMark},${rec.docMarks},${rec.docSubmitted},${rec.hcMarks},${rec.hcSubmitted},${rec.vivaMarks},${t.toFixed(1)}\n`;
+  }
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `${L_CURRENT_LCA}_${L_currentBatch}_marks.csv`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+let L_vivaState = null;
+let L_vivaTimerHandle = null;
+function L_shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function L_openViva(prn){
+  const student = (L_STUDENTS[L_currentBatch]||[]).find(s => String(s.prn)===String(prn));
+  if(!student) return;
+  const questions = L_shuffle(L_MCQ_BANK).slice(0, L_MCQ_QUESTION_COUNT).map(q => {
+    const optOrder = L_shuffle(q.opts.map((o,i)=>({text:o, isAns:i===q.ans})));
+    return {q: q.q, opts: optOrder};
+  });
+  L_vivaState = { prn, student, questions, selected: new Array(L_MCQ_QUESTION_COUNT).fill(null), timeLeft: L_MCQ_TIME_SECONDS };
+  document.getElementById('L_vivaStudentName').textContent = `MCQ Round — ${student.name}`;
+  document.getElementById('L_vivaOverlay').classList.remove('hidden');
+  L_renderVivaBody();
+  if(L_vivaTimerHandle) clearInterval(L_vivaTimerHandle);
+  L_updateVivaTimerDisplay();
+  L_vivaTimerHandle = setInterval(()=>{
+    L_vivaState.timeLeft--;
+    L_updateVivaTimerDisplay();
+    if(L_vivaState.timeLeft<=0){ clearInterval(L_vivaTimerHandle); L_finishViva(); }
+  },1000);
+}
+function L_updateVivaTimerDisplay(){
+  const el = document.getElementById('L_vivaTimer');
+  const m = Math.floor(L_vivaState.timeLeft/60), s = L_vivaState.timeLeft%60;
+  el.textContent = String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  el.classList.toggle('low', L_vivaState.timeLeft<=20);
+}
+function L_renderVivaBody(){
+  const body = document.getElementById('L_vivaBody');
+  let html = `<div class="sub" style="margin-bottom:14px;">${L_MCQ_QUESTION_COUNT} random questions, 1 mark each.</div>`;
+  L_vivaState.questions.forEach((q, qi) => {
+    html += `<div class="q-card"><div class="q-text">${qi+1}. ${q.q}</div>`;
+    q.opts.forEach((o, oi) => {
+      const selected = L_vivaState.selected[qi]===oi;
+      html += `<div class="opt-row ${selected?'selected':''}" onclick="L_selectVivaOption(${qi},${oi})">
+        <input type="radio" name="vq${qi}" ${selected?'checked':''} readonly><span>${o.text}</span></div>`;
+    });
+    html += `</div>`;
+  });
+  html += `<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
+      <button class="btn-ghost" onclick="L_closeViva()">Cancel</button>
+      <button class="btn-primary" onclick="L_finishViva()">Submit MCQ</button></div>`;
+  body.innerHTML = html;
+}
+function L_selectVivaOption(qi, oi){ L_vivaState.selected[qi] = oi; L_renderVivaBody(); }
+async function L_finishViva(){
+  // Score is calculated AND saved immediately here — this runs whether the
+  // student/teacher clicks Submit, or the timer simply runs out with nobody
+  // watching. Marks are never lost to a forgotten click.
+  if(L_vivaTimerHandle) clearInterval(L_vivaTimerHandle);
+  let score = 0;
+  L_vivaState.questions.forEach((q, qi) => { const sel = L_vivaState.selected[qi]; if(sel!==null && q.opts[sel].isAns) score++; });
+
+  const {prn} = L_vivaState;
+  const rec = L_getRecord(prn);
+  rec.vivaMarks = String(score);
+  rec.vivaLog = rec.vivaLog || [];
+  rec.vivaLog.push({score, time: new Date().toISOString(), autoSaved: true});
+  L_BATCH_CACHE[prn] = rec;
+  await L_persistBatch();
+  L_renderTable();
+
+  let breakdownHtml = '';
+  L_vivaState.questions.forEach((q, qi) => {
+    const sel = L_vivaState.selected[qi];
+    const correctOpt = q.opts.find(o => o.isAns);
+    const wasCorrect = sel !== null && q.opts[sel].isAns;
+    const yourAnswerText = sel !== null ? q.opts[sel].text : '(no answer selected)';
+    breakdownHtml += `
+      <div class="q-card" style="text-align:left;">
+        <div class="q-text">${qi+1}. ${q.q}</div>
+        <div style="font-size:13px;color:${wasCorrect?'var(--good)':'var(--bad)'};margin-bottom:4px;">
+          Your answer: ${yourAnswerText} ${wasCorrect ? '✓' : '✕'}
+        </div>
+        ${!wasCorrect ? `<div style="font-size:13px;color:var(--good);">Correct answer: ${correctOpt.text}</div>` : ''}
+      </div>`;
+  });
+
+  document.getElementById('L_vivaBody').innerHTML = `<div class="viva-result">
+      <div class="sub">MCQ Score — saved automatically</div>
+      <div class="score">${score}<span style="font-size:22px;color:var(--muted);">/${L_MCQ_QUESTION_COUNT}</span></div>
+    </div>
+    <div style="margin-top:6px;">${breakdownHtml}</div>
+    <div style="display:flex;justify-content:center;margin-top:10px;">
+      <button class="btn-good" onclick="L_closeViva()">Close</button>
+    </div>`;
+}
+async function L_applyVivaScore(score){
+  // kept for backward compatibility; L_finishViva() now saves automatically
+  L_closeViva();
+  L_renderTable();
+}
+function L_closeViva(){
+  if(L_vivaTimerHandle) clearInterval(L_vivaTimerHandle);
+  document.getElementById('L_vivaOverlay').classList.add('hidden');
+  L_vivaState = null;
+}
+
+L_initStudents();
+</script>
+
+</div>
+
+<div id="ccaApp" class="hidden">
+
+<script>
+if (!window.storage) {
+  window.storage = {
+    async get(key, shared) {
+      const v = localStorage.getItem(key);
+      return v !== null ? { key, value: v, shared } : null;
+    },
+    async set(key, value, shared) {
+      localStorage.setItem(key, value);
+      return { key, value, shared };
+    },
+    async delete(key, shared) {
+      localStorage.removeItem(key);
+      return { key, deleted: true, shared };
+    },
+    async list(prefix, shared) {
+      const keys = Object.keys(localStorage).filter(k => k.startsWith(prefix || ''));
+      return { keys, prefix, shared };
+    }
+  };
+}
+</script>
+<div class="wrap">
+
+  <div class="private-banner">🔒 TEACHER TOOL</div>
+  <button class="btn-ghost btn-small" onclick="showLanding()" style="margin-bottom:16px;">← Back to LCA / CCA Select</button>
+
+  <div class="eyebrow">CCD 2026 — CCA Series</div>
+  <h1>CCA Evaluation Dashboard</h1>
+  <div class="sub">Attendance (3) + Written (4) + MCQ Round (3, solved here) = 10 marks.</div>
+
+  <div class="lca-tabs">
+    <button class="lca-tab active">CCA 1</button>
+    <button class="lca-tab disabled" title="Add later">CCA 2 (add later)</button>
+  </div>
+
+  <div class="panel">
+    <div class="batch-select-row" id="C_batchButtons"></div>
+    <div class="entry-row" style="margin-top:6px;">
+      <label style="font-family:var(--mono);font-size:12px;color:var(--muted);">Date Conducted:</label>
+      <input type="date" id="C_dateConductedInput" onchange="C_onDateChange()">
+      <input type="text" id="C_customBatchInput" placeholder="Add a new batch e.g. J2">
+      <button class="btn-ghost btn-small" onclick="C_addCustomBatch()">Add Batch</button>
+      <button class="btn-ghost btn-small" onclick="C_toggleFAQ()">Show Student FAQs</button>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="C_faqPanel">
+    <h2 style="font-family:var(--disp);font-size:18px;margin:0 0 4px;">FAQs — Before You Start the MCQ Round</h2>
+    <div class="sub" style="margin-bottom:4px;">Show this to each student before they begin. It's general/conceptual — it won't give away answers to your specific case study.</div>
+    <div id="C_faqList"></div>
+  </div>
+
+  <div id="C_statStrip" class="stat-strip"></div>
+
+  <div class="panel" id="C_tableWrap" style="display:none;">
+    <div class="table-scroll">
+      <table id="C_studentTable">
+        <thead>
+          <tr>
+            <th style="min-width:190px;">Student</th>
+            <th>Attendance<br>(0/3)</th>
+            <th>Written<br>(0–4)</th>
+            <th>MCQ Round<br>(0–3)</th>
+            <th>Total<br>/10</th>
+          </tr>
+        </thead>
+        <tbody id="C_studentTbody"></tbody>
+      </table>
+    </div>
+    <div class="entry-row" style="margin-top:16px;">
+      <button class="btn-ghost" onclick="C_exportCSV()">Export CSV</button>
+      <button class="btn-ghost" onclick="C_addManualStudent()">+ Add Student to This Batch</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- VIVA/MCQ MODAL -->
+<div class="modal-overlay hidden" id="C_vivaOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="C_vivaStudentName">MCQ Round</h2>
+      <div class="viva-timer" id="C_vivaTimer">1:00</div>
+    </div>
+    <div id="C_vivaBody"></div>
+  </div>
+</div>
+
+<script>
+/* ============ STUDENT DATA ============ */
+const C_STUDENTS_SEED = {"B1": [{"prn": 1262241726, "name": "Chakraborty Sudipta Suman", "unconfirmed": false, "groupId": "B-G10", "caseA": 7, "caseATitle": "Library Management", "caseB": 19, "caseBTitle": "Insurance Management", "isLeader": false, "noGroup": false}, {"prn": 1262241734, "name": "Chavan Ajinkya Kailas", "unconfirmed": false, "groupId": "B-G05", "caseA": 5, "caseATitle": "Movie Streaming", "caseB": 17, "caseBTitle": "Car Rental System", "isLeader": false, "noGroup": false}, {"prn": 1262241741, "name": "Dighe Aryan Rahul", "unconfirmed": false, "groupId": "B-G10", "caseA": 7, "caseATitle": "Library Management", "caseB": 19, "caseBTitle": "Insurance Management", "isLeader": true, "noGroup": false}, {"prn": 1262241747, "name": "Shetty Shlok Bhujang", "unconfirmed": false, "groupId": "B-G05", "caseA": 5, "caseATitle": "Movie Streaming", "caseB": 17, "caseBTitle": "Car Rental System", "isLeader": true, "noGroup": false}, {"prn": 1262241772, "name": "More Anushka Nitesh", "unconfirmed": false, "groupId": "B-G10", "caseA": 7, "caseATitle": "Library Management", "caseB": 19, "caseBTitle": "Insurance Management", "isLeader": false, "noGroup": false}, {"prn": 1262241786, "name": "Prasad Mohit Mathur", "unconfirmed": false, "groupId": "B-G05", "caseA": 5, "caseATitle": "Movie Streaming", "caseB": 17, "caseBTitle": "Car Rental System", "isLeader": false, "noGroup": false}, {"prn": 1262241798, "name": "Sutar Viraj Ramesh", "unconfirmed": false, "groupId": "B-G02", "caseA": 16, "caseATitle": "Real Estate Portal", "caseB": 14, "caseBTitle": "Job Portal", "isLeader": false, "noGroup": false}, {"prn": 1262241818, "name": "Raghojiwar Omkar Satish", "unconfirmed": false, "groupId": "B-G05", "caseA": 5, "caseATitle": "Movie Streaming", "caseB": 17, "caseBTitle": "Car Rental System", "isLeader": false, "noGroup": false}, {"prn": 1262241819, "name": "Chaudhari Dhiraj Bansilal", "unconfirmed": false, "groupId": "B-G14", "caseA": 1, "caseATitle": "Hospital Management System", "caseB": 11, "caseBTitle": "Bus Reservation", "isLeader": false, "noGroup": false}, {"prn": 1262241829, "name": "Hatewar Roopam Kamlesh", "unconfirmed": false, "groupId": "B-G02", "caseA": 16, "caseATitle": "Real Estate Portal", "caseB": 14, "caseBTitle": "Job Portal", "isLeader": false, "noGroup": false}, {"prn": 1262241834, "name": "Patil Vedant Ranjeet", "unconfirmed": false, "groupId": "B-G02", "caseA": 16, "caseATitle": "Real Estate Portal", "caseB": 14, "caseBTitle": "Job Portal", "isLeader": false, "noGroup": false}, {"prn": 1262241835, "name": "Bhoske Priyanka Santosh", "unconfirmed": false, "groupId": "B-G11", "caseA": 2, "caseATitle": "College ERP", "caseB": 5, "caseBTitle": "Movie Streaming", "isLeader": false, "noGroup": false}, {"prn": 1262241838, "name": "Loni Nupur Amarnath", "unconfirmed": false, "groupId": "B-G11", "caseA": 2, "caseATitle": "College ERP", "caseB": 5, "caseBTitle": "Movie Streaming", "isLeader": false, "noGroup": false}, {"prn": 1262241841, "name": "Yadav Harsh Sunil", "unconfirmed": false, "groupId": "B-G14", "caseA": 1, "caseATitle": "Hospital Management System", "caseB": 11, "caseBTitle": "Bus Reservation", "isLeader": false, "noGroup": false}, {"prn": 1262241842, "name": "Naik Atharav Anand", "unconfirmed": false, "groupId": "B-G02", "caseA": 16, "caseATitle": "Real Estate Portal", "caseB": 14, "caseBTitle": "Job Portal", "isLeader": true, "noGroup": false}, {"prn": 1262241846, "name": "Mehta Nupur Amit", "unconfirmed": false, "groupId": "B-G10", "caseA": 7, "caseATitle": "Library Management", "caseB": 19, "caseBTitle": "Insurance Management", "isLeader": false, "noGroup": false}, {"prn": 1262241859, "name": "Bhale Omkar Jayant", "unconfirmed": false, "groupId": "B-G14", "caseA": 1, "caseATitle": "Hospital Management System", "caseB": 11, "caseBTitle": "Bus Reservation", "isLeader": true, "noGroup": false}, {"prn": 1262241886, "name": "Shinde Ananya Amol", "unconfirmed": false, "groupId": "B-G14", "caseA": 1, "caseATitle": "Hospital Management System", "caseB": 11, "caseBTitle": "Bus Reservation", "isLeader": false, "noGroup": false}, {"prn": 1262241889, "name": "Ingle Soham Yashwant", "unconfirmed": false, "groupId": "B-G12", "caseA": 9, "caseATitle": "Airline Reservation", "caseB": 18, "caseBTitle": "Vehicle Service Center", "isLeader": false, "noGroup": false}, {"prn": 1262241905, "name": "Jain Siddhav -", "unconfirmed": false, "groupId": "B-G12", "caseA": 9, "caseATitle": "Airline Reservation", "caseB": 18, "caseBTitle": "Vehicle Service Center", "isLeader": false, "noGroup": false}, {"prn": 1262241909, "name": "Singh Harshit Kumar", "unconfirmed": false, "groupId": "B-G07", "caseA": 9, "caseATitle": "Airline Reservation", "caseB": 11, "caseBTitle": "Bus Reservation", "isLeader": false, "noGroup": false}, {"prn": 1262241917, "name": "Agarwal Yug Chetan", "unconfirmed": false, "groupId": "B-G11", "caseA": 2, "caseATitle": "College ERP", "caseB": 5, "caseBTitle": "Movie Streaming", "isLeader": true, "noGroup": false}, {"prn": 1262241929, "name": "Chaure Devang Prasanna", "unconfirmed": false, "groupId": "B-G12", "caseA": 9, "caseATitle": "Airline Reservation", "caseB": 18, "caseBTitle": "Vehicle Service Center", "isLeader": false, "noGroup": false}, {"prn": 1262241933, "name": "Choudhary Umesh Govind", "unconfirmed": false, "groupId": "B-G07", "caseA": 9, "caseATitle": "Airline Reservation", "caseB": 11, "caseBTitle": "Bus Reservation", "isLeader": true, "noGroup": false}, {"prn": 1262241941, "name": "Shinde Ira Bajirao", "unconfirmed": false, "groupId": "B-G11", "caseA": 2, "caseATitle": "College ERP", "caseB": 5, "caseBTitle": "Movie Streaming", "isLeader": false, "noGroup": false}, {"prn": 1262241942, "name": "Wasmatkar Aditya Suryakant", "unconfirmed": false, "groupId": "B-G11", "caseA": 2, "caseATitle": "College ERP", "caseB": 5, "caseBTitle": "Movie Streaming", "isLeader": false, "noGroup": false}, {"prn": 1262241949, "name": "Chikte Yadnik Dattatraya", "unconfirmed": false, "groupId": "B-G07", "caseA": 9, "caseATitle": "Airline Reservation", "caseB": 11, "caseBTitle": "Bus Reservation", "isLeader": false, "noGroup": false}, {"prn": 1262241952, "name": "Babu Amrudh Sudheer", "unconfirmed": false, "groupId": "B-G07", "caseA": 9, "caseATitle": "Airline Reservation", "caseB": 11, "caseBTitle": "Bus Reservation", "isLeader": false, "noGroup": false}, {"prn": 1262241954, "name": "Pawar Arya Deepak", "unconfirmed": false, "groupId": "B-G10", "caseA": 7, "caseATitle": "Library Management", "caseB": 19, "caseBTitle": "Insurance Management", "isLeader": false, "noGroup": false}, {"prn": 1262241970, "name": "Pendse Mandar Mukund", "unconfirmed": false, "groupId": "B-G12", "caseA": 9, "caseATitle": "Airline Reservation", "caseB": 18, "caseBTitle": "Vehicle Service Center", "isLeader": false, "noGroup": false}, {"prn": 1262241984, "name": "Shukla Mahek Bhavesh", "unconfirmed": false, "groupId": "B-G12", "caseA": 9, "caseATitle": "Airline Reservation", "caseB": 18, "caseBTitle": "Vehicle Service Center", "isLeader": true, "noGroup": false}, {"prn": 1262241985, "name": "Vairava Varadh Vijay", "unconfirmed": false, "groupId": "B-G14", "caseA": 1, "caseATitle": "Hospital Management System", "caseB": 11, "caseBTitle": "Bus Reservation", "isLeader": false, "noGroup": false}, {"prn": 1262241986, "name": "Sanghavi Jinay Ajay", "unconfirmed": false, "groupId": "B-G07", "caseA": 9, "caseATitle": "Airline Reservation", "caseB": 11, "caseBTitle": "Bus Reservation", "isLeader": false, "noGroup": false}], "B2": [{"prn": 1262241998, "name": "Upadhye Rohan Pushkar", "unconfirmed": false, "groupId": "B-G04", "caseA": 6, "caseATitle": "Banking System", "caseB": 8, "caseBTitle": "Hotel Booking", "isLeader": true, "noGroup": false}, {"prn": 1262242010, "name": "Agrawal Chirayu Ashish", "unconfirmed": false, "groupId": "B-G04", "caseA": 6, "caseATitle": "Banking System", "caseB": 8, "caseBTitle": "Hotel Booking", "isLeader": false, "noGroup": false}, {"prn": 1262242013, "name": "Varpe Dnyanesh Rahul", "unconfirmed": false, "groupId": "B-G08", "caseA": 1, "caseATitle": "Hospital Management System", "caseB": 15, "caseBTitle": "Recruitment System", "isLeader": false, "noGroup": false}, {"prn": 1262242015, "name": "Tandon Kushagra -", "unconfirmed": false, "groupId": "B-G08", "caseA": 1, "caseATitle": "Hospital Management System", "caseB": 15, "caseBTitle": "Recruitment System", "isLeader": true, "noGroup": false}, {"prn": 1262242030, "name": "Anis Aafiya -", "unconfirmed": false, "groupId": "B-G09", "caseA": 12, "caseATitle": "Online Examination", "caseB": 18, "caseBTitle": "Vehicle Service Center", "isLeader": false, "noGroup": false}, {"prn": 1262242058, "name": "Agrawal Yatharth -", "unconfirmed": false, "groupId": "B-G04", "caseA": 6, "caseATitle": "Banking System", "caseB": 8, "caseBTitle": "Hotel Booking", "isLeader": false, "noGroup": false}, {"prn": 1262242060, "name": "Zagade Ayush Satyavijay", "unconfirmed": false, "groupId": "B-G08", "caseA": 1, "caseATitle": "Hospital Management System", "caseB": 15, "caseBTitle": "Recruitment System", "isLeader": false, "noGroup": false}, {"prn": 1262242074, "name": "Ushir Atharva Kiran", "unconfirmed": false, "groupId": "B-G03", "caseA": 3, "caseATitle": "Online Shopping", "caseB": 2, "caseBTitle": "College ERP", "isLeader": false, "noGroup": false}, {"prn": 1262242085, "name": "Wankhede Aarohi Sanjay", "unconfirmed": false, "groupId": "B-G04", "caseA": 6, "caseATitle": "Banking System", "caseB": 8, "caseBTitle": "Hotel Booking", "isLeader": false, "noGroup": false}, {"prn": 1262242086, "name": "Nirfarake Aditya Ganesh", "unconfirmed": false, "groupId": "B-G08", "caseA": 1, "caseATitle": "Hospital Management System", "caseB": 15, "caseBTitle": "Recruitment System", "isLeader": false, "noGroup": false}, {"prn": 1262242107, "name": "Kapadnis Param Padmakar", "unconfirmed": false, "groupId": "B-G08", "caseA": 1, "caseATitle": "Hospital Management System", "caseB": 15, "caseBTitle": "Recruitment System", "isLeader": false, "noGroup": false}, {"prn": 1262242113, "name": "Shinde Aditi Sanjay", "unconfirmed": false, "groupId": "B-G09", "caseA": 12, "caseATitle": "Online Examination", "caseB": 18, "caseBTitle": "Vehicle Service Center", "isLeader": true, "noGroup": false}, {"prn": 1262242146, "name": "Sanap Ananya Jayant", "unconfirmed": false, "groupId": "B-G03", "caseA": 3, "caseATitle": "Online Shopping", "caseB": 2, "caseBTitle": "College ERP", "isLeader": false, "noGroup": false}, {"prn": 1262242151, "name": "Soral Smiti -", "unconfirmed": false, "groupId": "B-G13", "caseA": 16, "caseATitle": "Real Estate Portal", "caseB": 14, "caseBTitle": "Job Portal", "isLeader": false, "noGroup": false}, {"prn": 1262242157, "name": "Ramteke Ayan Balwant", "unconfirmed": false, "groupId": "B-G03", "caseA": 3, "caseATitle": "Online Shopping", "caseB": 2, "caseBTitle": "College ERP", "isLeader": false, "noGroup": false}, {"prn": 1262242182, "name": "Ingale Aayush Rajesh", "unconfirmed": false, "groupId": "B-G03", "caseA": 3, "caseATitle": "Online Shopping", "caseB": 2, "caseBTitle": "College ERP", "isLeader": true, "noGroup": false}, {"prn": 1262242185, "name": "Patil Soham Atul", "unconfirmed": false, "groupId": "B-G06", "caseA": 10, "caseATitle": "Railway Reservation", "caseB": 4, "caseBTitle": "Food Delivery", "isLeader": true, "noGroup": false}, {"prn": 1262242187, "name": "Sancheti Naman -", "unconfirmed": false, "groupId": "B-G06", "caseA": 10, "caseATitle": "Railway Reservation", "caseB": 4, "caseBTitle": "Food Delivery", "isLeader": false, "noGroup": false}, {"prn": 1262242210, "name": "Kamani Achyut Chetanbhai", "unconfirmed": false, "groupId": "B-G01", "caseA": 13, "caseATitle": "Learning Management System", "caseB": 20, "caseBTitle": "Pharmacy Management", "isLeader": false, "noGroup": false}, {"prn": 1262242224, "name": "Bakshi Soham Mukund", "unconfirmed": false, "groupId": "B-G06", "caseA": 10, "caseATitle": "Railway Reservation", "caseB": 4, "caseBTitle": "Food Delivery", "isLeader": false, "noGroup": false}, {"prn": 1262242239, "name": "Kulkarni Raj Ujjwal", "unconfirmed": false, "groupId": "B-G01", "caseA": 13, "caseATitle": "Learning Management System", "caseB": 20, "caseBTitle": "Pharmacy Management", "isLeader": true, "noGroup": false}, {"prn": 1262242249, "name": "Datir Himanshu Mahindra", "unconfirmed": false, "groupId": "B-G13", "caseA": 16, "caseATitle": "Real Estate Portal", "caseB": 14, "caseBTitle": "Job Portal", "isLeader": false, "noGroup": false}, {"prn": 1262242253, "name": "Monteiro Brendon Savio", "unconfirmed": false, "groupId": "B-G13", "caseA": 16, "caseATitle": "Real Estate Portal", "caseB": 14, "caseBTitle": "Job Portal", "isLeader": false, "noGroup": false}, {"prn": 1262242263, "name": "Jena Bhanupriya -", "unconfirmed": false, "groupId": "B-G01", "caseA": 13, "caseATitle": "Learning Management System", "caseB": 20, "caseBTitle": "Pharmacy Management", "isLeader": false, "noGroup": false}, {"prn": 1262242265, "name": "Patil Utkarsha Udaysing", "unconfirmed": false, "groupId": "B-G09", "caseA": 12, "caseATitle": "Online Examination", "caseB": 18, "caseBTitle": "Vehicle Service Center", "isLeader": false, "noGroup": false}, {"prn": 1262242302, "name": "Goyal Aaryaman -", "unconfirmed": false, "groupId": "B-G13", "caseA": 16, "caseATitle": "Real Estate Portal", "caseB": 14, "caseBTitle": "Job Portal", "isLeader": false, "noGroup": false}, {"prn": 1262242304, "name": "Maniyar Ayush Umesh", "unconfirmed": false, "groupId": "B-G04", "caseA": 6, "caseATitle": "Banking System", "caseB": 8, "caseBTitle": "Hotel Booking", "isLeader": false, "noGroup": false}, {"prn": 1262242309, "name": "Jha Prathamesh Rajeev", "unconfirmed": false, "groupId": "B-G13", "caseA": 16, "caseATitle": "Real Estate Portal", "caseB": 14, "caseBTitle": "Job Portal", "isLeader": true, "noGroup": false}, {"prn": 1262242322, "name": "Ali Mir Zahed", "unconfirmed": false, "groupId": "B-G06", "caseA": 10, "caseATitle": "Railway Reservation", "caseB": 4, "caseBTitle": "Food Delivery", "isLeader": false, "noGroup": false}, {"prn": 1262242331, "name": "Mulla Manaal Valeed", "unconfirmed": false, "groupId": "B-G01", "caseA": 13, "caseATitle": "Learning Management System", "caseB": 20, "caseBTitle": "Pharmacy Management", "isLeader": false, "noGroup": false}, {"prn": 1262250630, "name": "Pawar Ishwari Rahul", "unconfirmed": false, "groupId": "B-G09", "caseA": 12, "caseATitle": "Online Examination", "caseB": 18, "caseBTitle": "Vehicle Service Center", "isLeader": false, "noGroup": false}, {"prn": 1272250832, "name": "Bhelke Varad Sachin", "unconfirmed": false, "groupId": "B-G09", "caseA": 12, "caseATitle": "Online Examination", "caseB": 18, "caseBTitle": "Vehicle Service Center", "isLeader": false, "noGroup": false}, {"prn": 1272251417, "name": "More Krish Shailendra", "unconfirmed": false, "groupId": "B-G05", "caseA": 5, "caseATitle": "Movie Streaming", "caseB": 17, "caseBTitle": "Car Rental System", "isLeader": false, "noGroup": false}], "F1": [{"prn": 1262242624, "name": "Joshi Kavya -", "unconfirmed": false, "groupId": "F-G11", "caseA": 38, "caseATitle": "News Portal", "caseB": 23, "caseBTitle": "Event Management", "isLeader": false, "noGroup": false}, {"prn": 1272250864, "name": "Maral Manav Dilip", "unconfirmed": false, "groupId": "F-G13", "caseA": 27, "caseATitle": "Inventory Management", "caseB": 40, "caseBTitle": "Fitness Tracking App", "isLeader": false, "noGroup": false}, {"prn": 1272250865, "name": "Hare Kapil Rahul", "unconfirmed": false, "groupId": "F-G11", "caseA": 38, "caseATitle": "News Portal", "caseB": 23, "caseBTitle": "Event Management", "isLeader": false, "noGroup": false}, {"prn": 1272250869, "name": "Harpude Piyush Ananta", "unconfirmed": false, "groupId": "F-G01", "caseA": 29, "caseATitle": "Manufacturing ERP", "caseB": 23, "caseBTitle": "Event Management", "isLeader": false, "noGroup": false}, {"prn": 1272250870, "name": "Kale Gauri Ranjit", "unconfirmed": false, "groupId": "F-G11", "caseA": 38, "caseATitle": "News Portal", "caseB": 23, "caseBTitle": "Event Management", "isLeader": false, "noGroup": false}, {"prn": 1272250873, "name": "Jagdale Amit Raju", "unconfirmed": false, "groupId": "F-G13", "caseA": 27, "caseATitle": "Inventory Management", "caseB": 40, "caseBTitle": "Fitness Tracking App", "isLeader": false, "noGroup": false}, {"prn": 1272250874, "name": "Nisar Priyansh Jiten", "unconfirmed": false, "groupId": "F-G11", "caseA": 38, "caseATitle": "News Portal", "caseB": 23, "caseBTitle": "Event Management", "isLeader": true, "noGroup": false}, {"prn": 1272250877, "name": "Pathak Girish Deepak", "unconfirmed": false, "groupId": "F-G16", "caseA": 28, "caseATitle": "Warehouse Management", "caseB": 39, "caseBTitle": "Music Streaming", "isLeader": false, "noGroup": false}, {"prn": 1272250881, "name": "Kasar Om Shailesh", "unconfirmed": false, "groupId": "F-G13", "caseA": 27, "caseATitle": "Inventory Management", "caseB": 40, "caseBTitle": "Fitness Tracking App", "isLeader": true, "noGroup": false}, {"prn": 1272250886, "name": "Patil Arpita Ishwar", "unconfirmed": false, "groupId": "F-G11", "caseA": 38, "caseATitle": "News Portal", "caseB": 23, "caseBTitle": "Event Management", "isLeader": false, "noGroup": false}, {"prn": 1272250899, "name": "Makvana Darshan Paresh", "unconfirmed": false, "groupId": "F-G03", "caseA": 24, "caseATitle": "Online Ticket Booking", "caseB": 32, "caseBTitle": "Blood Bank System", "isLeader": false, "noGroup": false}, {"prn": 1272250901, "name": "Inamdar Raihan Altaf", "unconfirmed": false, "groupId": "F-G10", "caseA": 36, "caseATitle": "Agriculture Portal", "caseB": 33, "caseBTitle": "Election Management", "isLeader": true, "noGroup": false}, {"prn": 1272250905, "name": "Kulkarni Siddharth Subhash", "unconfirmed": false, "groupId": "F-G16", "caseA": 28, "caseATitle": "Warehouse Management", "caseB": 39, "caseBTitle": "Music Streaming", "isLeader": false, "noGroup": false}, {"prn": 1272250906, "name": "Mankar Akshat Ganesh", "unconfirmed": false, "groupId": "F-G16", "caseA": 28, "caseATitle": "Warehouse Management", "caseB": 39, "caseBTitle": "Music Streaming", "isLeader": true, "noGroup": false}, {"prn": 1272250908, "name": "Zaveri Pankil Amol", "unconfirmed": false, "groupId": "F-G02", "caseA": 25, "caseATitle": "Gym Management", "caseB": 30, "caseBTitle": "School Management", "isLeader": false, "noGroup": false}, {"prn": 1272250909, "name": "Uttekar Rohan Rajendra", "unconfirmed": false, "groupId": "F-G02", "caseA": 25, "caseATitle": "Gym Management", "caseB": 30, "caseBTitle": "School Management", "isLeader": false, "noGroup": false}, {"prn": 1272250910, "name": "Gazeekhan Ayaan Anjum", "unconfirmed": false, "groupId": "F-G10", "caseA": 36, "caseATitle": "Agriculture Portal", "caseB": 33, "caseBTitle": "Election Management", "isLeader": false, "noGroup": false}, {"prn": 1272250919, "name": "Singh Shruti Padam Raj", "unconfirmed": false, "groupId": "F-G01", "caseA": 29, "caseATitle": "Manufacturing ERP", "caseB": 23, "caseBTitle": "Event Management", "isLeader": false, "noGroup": false}, {"prn": 1272250923, "name": "Bhise Shardul Sanjay", "unconfirmed": false, "groupId": "F-G16", "caseA": 28, "caseATitle": "Warehouse Management", "caseB": 39, "caseBTitle": "Music Streaming", "isLeader": false, "noGroup": false}, {"prn": 1272250926, "name": "Thakar Praharsh Pradeep", "unconfirmed": false, "groupId": "F-G10", "caseA": 36, "caseATitle": "Agriculture Portal", "caseB": 33, "caseBTitle": "Election Management", "isLeader": false, "noGroup": false}, {"prn": 1272250931, "name": "Dhole Ritika Sachin", "unconfirmed": false, "groupId": "F-G14", "caseA": 21, "caseATitle": "Clinic Management", "caseB": 32, "caseBTitle": "Blood Bank System", "isLeader": true, "noGroup": false}, {"prn": 1272250949, "name": "Khasnis Atharv Prasad", "unconfirmed": false, "groupId": "F-G07", "caseA": 21, "caseATitle": "Clinic Management", "caseB": 39, "caseBTitle": "Music Streaming", "isLeader": false, "noGroup": false}, {"prn": 1272250968, "name": "Choudhary Shravani Ajay", "unconfirmed": false, "groupId": "F-G01", "caseA": 29, "caseATitle": "Manufacturing ERP", "caseB": 23, "caseBTitle": "Event Management", "isLeader": false, "noGroup": false}, {"prn": 1272250970, "name": "Dhumal Kalyani Ranjit", "unconfirmed": false, "groupId": "F-G01", "caseA": 29, "caseATitle": "Manufacturing ERP", "caseB": 23, "caseBTitle": "Event Management", "isLeader": true, "noGroup": false}, {"prn": 1272250975, "name": "Alhat Gayatri Sameer", "unconfirmed": false, "groupId": "F-G01", "caseA": 29, "caseATitle": "Manufacturing ERP", "caseB": 23, "caseBTitle": "Event Management", "isLeader": false, "noGroup": false}, {"prn": 1272250979, "name": "Ghorpade Aaditya Sachin", "unconfirmed": false, "groupId": "F-G14", "caseA": 21, "caseATitle": "Clinic Management", "caseB": 32, "caseBTitle": "Blood Bank System", "isLeader": false, "noGroup": false}, {"prn": 1272250982, "name": "Mawani Roshan Ganapt", "unconfirmed": false, "groupId": "F-G03", "caseA": 24, "caseATitle": "Online Ticket Booking", "caseB": 32, "caseBTitle": "Blood Bank System", "isLeader": true, "noGroup": false}, {"prn": 1272250983, "name": "Pokale Vedant Ganesh", "unconfirmed": false, "groupId": "F-G13", "caseA": 27, "caseATitle": "Inventory Management", "caseB": 40, "caseBTitle": "Fitness Tracking App", "isLeader": false, "noGroup": false}, {"prn": 1272250984, "name": "Deshpande Vaidehi Anand", "unconfirmed": false, "groupId": "F-G02", "caseA": 25, "caseATitle": "Gym Management", "caseB": 30, "caseBTitle": "School Management", "isLeader": false, "noGroup": false}, {"prn": 1272251253, "name": "Nikam Shreyas Khanderao", "unconfirmed": false, "groupId": "F-G14", "caseA": 21, "caseATitle": "Clinic Management", "caseB": 32, "caseBTitle": "Blood Bank System", "isLeader": false, "noGroup": false}, {"prn": 1272251328, "name": "Hase Abhijeet Laxmikant", "unconfirmed": false, "groupId": null, "caseA": null, "caseATitle": "", "caseB": null, "caseBTitle": "", "isLeader": false, "noGroup": true}, {"prn": 1272251364, "name": "Patil Vishwaraj Sanjay", "unconfirmed": false, "groupId": "F-G03", "caseA": 24, "caseATitle": "Online Ticket Booking", "caseB": 32, "caseBTitle": "Blood Bank System", "isLeader": false, "noGroup": false}, {"prn": 1272251414, "name": "Gajera Nisarg Hiteshbhai", "unconfirmed": false, "groupId": null, "caseA": null, "caseATitle": "", "caseB": null, "caseBTitle": "", "isLeader": false, "noGroup": true}, {"prn": 1272251416, "name": "Lanjewar Kaushik Nittin", "unconfirmed": false, "groupId": "F-G02", "caseA": 25, "caseATitle": "Gym Management", "caseB": 30, "caseBTitle": "School Management", "isLeader": true, "noGroup": false}, {"prn": 1272251418, "name": "Patil Shahu Khaserao", "unconfirmed": false, "groupId": "F-G03", "caseA": 24, "caseATitle": "Online Ticket Booking", "caseB": 32, "caseBTitle": "Blood Bank System", "isLeader": false, "noGroup": false}, {"prn": 1272251420, "name": "Mhatre Siddhesh Mangesh", "unconfirmed": false, "groupId": "F-G07", "caseA": 21, "caseATitle": "Clinic Management", "caseB": 39, "caseBTitle": "Music Streaming", "isLeader": false, "noGroup": false}], "F2": [{"prn": 1262241043, "name": "Shetty Vishruth Yogish", "unconfirmed": false, "groupId": "F-G12", "caseA": 26, "caseATitle": "Restaurant Management", "caseB": 37, "caseBTitle": "E-Governance Portal", "isLeader": true, "noGroup": false}, {"prn": 1262241045, "name": "Nadimpalli Aditya -", "unconfirmed": false, "groupId": "F-G12", "caseA": 26, "caseATitle": "Restaurant Management", "caseB": 37, "caseBTitle": "E-Governance Portal", "isLeader": false, "noGroup": false}, {"prn": 1262241204, "name": "Bhingare Aditya Arjun", "unconfirmed": false, "groupId": "F-G17", "caseA": 33, "caseATitle": "Election Management", "caseB": 24, "caseBTitle": "Online Ticket Booking", "isLeader": false, "noGroup": false}, {"prn": 1262241473, "name": "Patel Jay Shaileshkumar", "unconfirmed": false, "groupId": "F-G12", "caseA": 26, "caseATitle": "Restaurant Management", "caseB": 37, "caseBTitle": "E-Governance Portal", "isLeader": false, "noGroup": false}, {"prn": 1262241921, "name": "Agarwal Raj Jagpal", "unconfirmed": false, "groupId": "F-G06", "caseA": 28, "caseATitle": "Warehouse Management", "caseB": 38, "caseBTitle": "News Portal", "isLeader": false, "noGroup": false}, {"prn": 1262241962, "name": "Raj Ankit -", "unconfirmed": false, "groupId": "F-G06", "caseA": 28, "caseATitle": "Warehouse Management", "caseB": 38, "caseBTitle": "News Portal", "isLeader": false, "noGroup": false}, {"prn": 1262242034, "name": "Kapse Chinmay Kantilal", "unconfirmed": false, "groupId": "F-G06", "caseA": 28, "caseATitle": "Warehouse Management", "caseB": 38, "caseBTitle": "News Portal", "isLeader": true, "noGroup": false}, {"prn": 1262242117, "name": "Chavan Vedika Ameet", "unconfirmed": false, "groupId": "F-G05", "caseA": 40, "caseATitle": "Fitness Tracking App", "caseB": 35, "caseBTitle": "Tourism Portal", "isLeader": false, "noGroup": false}, {"prn": 1262242221, "name": "Kuril Shruti -", "unconfirmed": false, "groupId": "F-G08", "caseA": 31, "caseATitle": "NGO Management", "caseB": 37, "caseBTitle": "E-Governance Portal", "isLeader": false, "noGroup": false}, {"prn": 1262242379, "name": "Dhruve Shahil Tusharbhai", "unconfirmed": false, "groupId": "F-G15", "caseA": 30, "caseATitle": "School Management", "caseB": 31, "caseBTitle": "NGO Management", "isLeader": true, "noGroup": false}, {"prn": 1262242395, "name": "Gaikwad Atharva Anudeep", "unconfirmed": false, "groupId": "F-G15", "caseA": 30, "caseATitle": "School Management", "caseB": 31, "caseBTitle": "NGO Management", "isLeader": false, "noGroup": false}, {"prn": 1262242415, "name": "Ithape Aaryan Mahesh", "unconfirmed": false, "groupId": "F-G15", "caseA": 30, "caseATitle": "School Management", "caseB": 31, "caseBTitle": "NGO Management", "isLeader": false, "noGroup": false}, {"prn": 1262242594, "name": "Bonde Pritam Mahesh", "unconfirmed": false, "groupId": "F-G15", "caseA": 30, "caseATitle": "School Management", "caseB": 31, "caseBTitle": "NGO Management", "isLeader": false, "noGroup": false}, {"prn": 1262243373, "name": "Bembde Ajay Shivaji", "unconfirmed": false, "groupId": "F-G08", "caseA": 31, "caseATitle": "NGO Management", "caseB": 37, "caseBTitle": "E-Governance Portal", "isLeader": false, "noGroup": false}, {"prn": 1262250023, "name": "Kanaiya Rutva Mitulbhai", "unconfirmed": false, "groupId": "F-G17", "caseA": 33, "caseATitle": "Election Management", "caseB": 24, "caseBTitle": "Online Ticket Booking", "isLeader": true, "noGroup": false}, {"prn": 1262250420, "name": "Bhujbal Payal Anil", "unconfirmed": false, "groupId": "F-G17", "caseA": 33, "caseATitle": "Election Management", "caseB": 24, "caseBTitle": "Online Ticket Booking", "isLeader": false, "noGroup": false}, {"prn": 1262252218, "name": "Daphalapurkar Samarth Sanjay", "unconfirmed": false, "groupId": "F-G08", "caseA": 31, "caseATitle": "NGO Management", "caseB": 37, "caseBTitle": "E-Governance Portal", "isLeader": true, "noGroup": false}, {"prn": 1272250807, "name": "Gatagat Jay Santosh", "unconfirmed": false, "groupId": "F-G07", "caseA": 21, "caseATitle": "Clinic Management", "caseB": 39, "caseBTitle": "Music Streaming", "isLeader": true, "noGroup": false}, {"prn": 1272250817, "name": "Karale Pradyum Pravin", "unconfirmed": false, "groupId": "F-G12", "caseA": 26, "caseATitle": "Restaurant Management", "caseB": 37, "caseBTitle": "E-Governance Portal", "isLeader": false, "noGroup": false}, {"prn": 1272250841, "name": "Landge Ishwari Yogesh", "unconfirmed": false, "groupId": "F-G05", "caseA": 40, "caseATitle": "Fitness Tracking App", "caseB": 35, "caseBTitle": "Tourism Portal", "isLeader": true, "noGroup": false}, {"prn": 1272250850, "name": "Jondhale Vedant Deepak", "unconfirmed": false, "groupId": "F-G07", "caseA": 21, "caseATitle": "Clinic Management", "caseB": 39, "caseBTitle": "Music Streaming", "isLeader": false, "noGroup": false}, {"prn": 1272250851, "name": "Kale Rucha Chintamani", "unconfirmed": false, "groupId": "F-G05", "caseA": 40, "caseATitle": "Fitness Tracking App", "caseB": 35, "caseBTitle": "Tourism Portal", "isLeader": false, "noGroup": false}, {"prn": 1272250853, "name": "Bagul Jay Mahendra", "unconfirmed": false, "groupId": "F-G08", "caseA": 31, "caseATitle": "NGO Management", "caseB": 37, "caseBTitle": "E-Governance Portal", "isLeader": false, "noGroup": false}, {"prn": 1272250862, "name": "Inamdar Vaishnavi Vaibhav", "unconfirmed": false, "groupId": "F-G05", "caseA": 40, "caseATitle": "Fitness Tracking App", "caseB": 35, "caseBTitle": "Tourism Portal", "isLeader": false, "noGroup": false}, {"prn": 1272250872, "name": "Erande Anish Ranjeet", "unconfirmed": false, "groupId": "F-G15", "caseA": 30, "caseATitle": "School Management", "caseB": 31, "caseBTitle": "NGO Management", "isLeader": false, "noGroup": false}, {"prn": 1272250884, "name": "Aglawe Tanvi Prashant", "unconfirmed": false, "groupId": "F-G09", "caseA": 27, "caseATitle": "Inventory Management", "caseB": 34, "caseBTitle": "Smart Parking", "isLeader": false, "noGroup": false}, {"prn": 1272250897, "name": "Mahabaleshwarkar Shreeya Yadavendra", "unconfirmed": false, "groupId": "F-G09", "caseA": 27, "caseATitle": "Inventory Management", "caseB": 34, "caseBTitle": "Smart Parking", "isLeader": true, "noGroup": false}, {"prn": 1272250912, "name": "Gole Vedant Sanjay", "unconfirmed": false, "groupId": "F-G09", "caseA": 27, "caseATitle": "Inventory Management", "caseB": 34, "caseBTitle": "Smart Parking", "isLeader": false, "noGroup": false}, {"prn": 1272250947, "name": "Shinde Sumit Shivaji", "unconfirmed": false, "groupId": "F-G04", "caseA": 22, "caseATitle": "Courier Tracking", "caseB": 26, "caseBTitle": "Restaurant Management", "isLeader": false, "noGroup": false}, {"prn": 1272250951, "name": "Dalvi Soham Abhijeet", "unconfirmed": false, "groupId": "F-G04", "caseA": 22, "caseATitle": "Courier Tracking", "caseB": 26, "caseBTitle": "Restaurant Management", "isLeader": true, "noGroup": false}, {"prn": 1272250973, "name": "Gundurwar Pranav Narayan", "unconfirmed": false, "groupId": "F-G04", "caseA": 22, "caseATitle": "Courier Tracking", "caseB": 26, "caseBTitle": "Restaurant Management", "isLeader": false, "noGroup": false}, {"prn": 1272250980, "name": "Mane Shivani Ramkisan", "unconfirmed": false, "groupId": "F-G17", "caseA": 33, "caseATitle": "Election Management", "caseB": 24, "caseBTitle": "Online Ticket Booking", "isLeader": false, "noGroup": false}]};
+let C_STUDENTS = {};
+let C_currentBatch = null;
+
+/* ============ FAQs (generic — safe to show before the MCQ round) ============ */
+const C_FAQS = [
+  {q:"What does EC2 do in this architecture?", a:"EC2 (Elastic Compute Cloud) is the virtual server that runs your application's backend code and web server. It's the only compute service in this case study, so it's always the answer to 'which service hosts the app'."},
+  {q:"What kind of data goes into S3?", a:"S3 stores files/media — things like images, PDFs, videos, scanned documents, reports. Ask yourself: 'would I upload or download this as a file?' If yes, it belongs in S3."},
+  {q:"What kind of data goes into RDS?", a:"RDS stores structured, relational data — records with fields you'd search, filter, or relate to other records (e.g. customer names, order IDs, bookings, amounts). If it fits in a table with rows and columns, it belongs in RDS."},
+  {q:"What's a valid answer for a 'security consideration'?", a:"Things like: IAM roles/permissions, encrypting data at rest and in transit, restricting security group access, using HTTPS, keeping S3 buckets private, or requiring authentication."},
+  {q:"What's a valid answer for a 'future enhancement'?", a:"Things like: adding a CDN (CloudFront) for faster delivery, Auto Scaling for traffic spikes, a caching layer, a load balancer, or better monitoring/backups."},
+  {q:"How is the MCQ round scored?", a:"3 questions, 1 mark each, randomly picked and shuffled — different each time. You select your answers directly on the evaluator's screen, submit, and your score is calculated and saved instantly."},
+  {q:"What happens if I'm absent?", a:"Mark yourself Absent with your instructor before evaluation. Absent students score 0 for this LCA and can be re-evaluated later at the instructor's discretion."},
+];
+
+/* ============ MCQ BANK ============ */
+/* CCA-specific bank — case-study architecture reasoning (which service to use,
+   what belongs where, security/scaling decisions). Deliberately distinct from
+   the LCA bank (which is SQL/MariaDB-command focused) so the two never overlap.
+   Large enough that even students within the same group/case-study get a
+   different set of 3 questions from their groupmates (see C_openViva below). */
+const C_MCQ_BANK = [
+  {q:"Which AWS service will always be the answer to 'what hosts the application' in this architecture?", opts:["S3","RDS","EC2","CloudFront"], ans:2},
+  {q:"Which of these would typically be stored in S3 rather than RDS?", opts:["A user's account balance","A product's uploaded image","An order's status","A customer's phone number"], ans:1},
+  {q:"Which of these would typically be stored in RDS rather than S3?", opts:["A scanned PDF report","A profile photo","A list of customer orders with amounts","A video file"], ans:2},
+  {q:"A student uploads a resume as a PDF. Which service should store it?", opts:["RDS","S3","EC2","IAM"], ans:1},
+  {q:"A booking record with a customer ID, date, and amount. Which service should store it?", opts:["S3","RDS","EC2","CloudFront"], ans:1},
+  {q:"Why can't you efficiently store and query large files directly inside a relational database?", opts:["Databases can't store binary data at all","It's inefficient and slows down queries compared to object storage","RDS charges more for files than S3","EC2 blocks large files"], ans:1},
+  {q:"What is one benefit of using a CDN like CloudFront?", opts:["Cheaper compute","Faster content delivery to users worldwide","Better SQL performance","Stronger passwords"], ans:1},
+  {q:"What does Auto Scaling do in AWS?", opts:["Automatically resizes S3 buckets","Automatically encrypts RDS data","Automatically adjusts the number of EC2 instances based on load","Automatically deletes old data"], ans:2},
+  {q:"Which of these is NOT one of the three services used in the EC2+S3+RDS case study architecture?", opts:["EC2","Lambda","S3","RDS"], ans:1},
+  {q:"What is the main advantage of a managed database service like RDS over self-hosting a database on EC2?", opts:["It's always free","AWS handles backups, patching and maintenance","It doesn't need a security group","It only supports NoSQL"], ans:1},
+  {q:"Which of these best describes 'structured data'?", opts:["A video file","Data organized in rows and columns with defined fields","A folder of images","An audio recording"], ans:1},
+  {q:"Which AWS feature would you use to keep a database private from the public internet?", opts:["A public S3 bucket","A restrictive Security Group","A wide-open CIDR range","Disabling IAM"], ans:1},
+  {q:"Which AWS service manages user permissions and access control?", opts:["IAM","EC2","VPC","RDS"], ans:0},
+  {q:"In your case study, if you needed to add a caching layer to speed up repeated database reads, what would you add?", opts:["A second RDS instance","An in-memory cache like ElastiCache","A bigger S3 bucket","A new Security Group"], ans:1},
+  {q:"Why should an S3 bucket holding private documents (like ID proofs) NOT be made public?", opts:["It would slow down EC2","Anyone with the link could access sensitive data","S3 doesn't support private buckets","It would break RDS connections"], ans:1},
+  {q:"Which of these is a valid future enhancement to suggest for a case study using only EC2, S3, and RDS?", opts:["Remove the database entirely","Add a load balancer for handling more traffic","Store all files inside RDS instead of S3","Disable all security groups"], ans:1},
+  {q:"If your app suddenly went viral, which AWS feature helps it handle far more traffic automatically?", opts:["S3 Versioning","Auto Scaling","RDS Snapshots","IAM Policies"], ans:1},
+  {q:"Encrypting data 'in transit' means protecting data while it is:", opts:["Sitting unused in a database","Being transferred between the user and the server","Deleted permanently","Being backed up"], ans:1},
+  {q:"What's the risk of using a security group rule with CIDR 0.0.0.0/0?", opts:["No risk, it's the recommended default","It allows access from absolutely any IP address on the internet","It only allows access from AWS services","It blocks all external traffic"], ans:1},
+  {q:"Which pairing correctly matches a requirement to its AWS service?", opts:["Profile photo → RDS","Order history table → S3","Scanned certificate → S3","User password hash → S3"], ans:2},
+  {q:"Why is a relational database (RDS) a good fit for data like bookings, orders, or appointments?", opts:["Because it can run application code","Because it supports queries, filtering, and relationships between records","Because it's the cheapest storage option","Because it stores files better than S3"], ans:1},
+  {q:"What is a reasonable justification for choosing EC2 as the hosting layer in this case study?", opts:["It's the only service that can run your backend server code","It's used for storing images","It manages user permissions","It's a content delivery network"], ans:0},
+  {q:"Which of these is an appropriate security consideration to mention for a case study?", opts:["Making all S3 buckets public for convenience","Using IAM roles to limit what each service can access","Disabling encryption to improve speed","Sharing the database password in the app code"], ans:1},
+  {q:"A group project stores customer support tickets with status and priority fields. Where should this go?", opts:["S3, because it's just text","RDS, because it's structured, queryable data","IAM, because it involves users","CloudFront, for faster delivery"], ans:1},
+  {q:"Which best explains why EC2, S3, and RDS work well together in this architecture?", opts:["They are the only AWS services that exist","EC2 handles logic, S3 handles files, RDS handles structured records — each doing what it's best at","They all cost the same","They must always be used together by AWS rules"], ans:1},
+];
+
+/* ============ INIT ============ */
+function C_initStudents(){
+  C_STUDENTS = JSON.parse(JSON.stringify(C_STUDENTS_SEED));
+  Object.keys(C_STUDENTS).forEach(b => C_addBatchButton(b));
+  C_renderFAQ();
+}
+
+function C_renderFAQ(){
+  const list = document.getElementById('C_faqList');
+  list.innerHTML = C_FAQS.map((f,i) => `
+    <div class="faq-item" id="faqitem_${i}">
+      <div class="faq-q" onclick="C_toggleFaqItem(${i})"><span>${f.q}</span><span class="faq-arrow">▾</span></div>
+      <div class="faq-a">${f.a}</div>
+    </div>`).join('');
+}
+function C_toggleFaqItem(i){ document.getElementById('faqitem_'+i).classList.toggle('open'); }
+function C_toggleFAQ(){ document.getElementById('C_faqPanel').classList.toggle('hidden'); }
+
+function C_addBatchButton(batch){
+  const wrap = document.getElementById('C_batchButtons');
+  if(document.getElementById('C_batchbtn_'+batch)) return;
+  const btn = document.createElement('button');
+  btn.className = 'batch-btn';
+  btn.id = 'C_batchbtn_'+batch;
+  btn.textContent = batch;
+  btn.onclick = () => C_selectBatch(batch);
+  wrap.appendChild(btn);
+}
+
+function C_addCustomBatch(){
+  const val = document.getElementById('C_customBatchInput').value.trim().toUpperCase();
+  if(!val) return;
+  if(!C_STUDENTS[val]) C_STUDENTS[val] = [];
+  C_addBatchButton(val);
+  document.getElementById('C_customBatchInput').value = '';
+  C_selectBatch(val);
+}
+
+/* ============ STORAGE (single blob per batch — one network call to load, one to save) ============ */
+const C_CURRENT_CCA = 'CCA1';
+let C_BATCH_CACHE = {};       // { prn: record } for the currently open batch — kept in memory
+let C_BATCH_DATE = '';        // date conducted for the currently open batch
+let C_GROUP_USED_QUESTIONS = {}; // { groupId: [questionText, ...] } — so groupmates don't get repeat questions
+
+function C_batchStorageKey(batch){ return `cca:${C_CURRENT_CCA}:blob:${batch}`; }
+
+// Pre-filled absent based on "(ab)" markers found in the group allocation sheet.
+// You can change this anytime with the P/A buttons in the table.
+const C_DEFAULT_ABSENT_PRNS = [
+  1262241933, // Umesh Choudhary — marked (ab) in the group allocation sheet
+  1262241949, // Yadnik Chikte — marked (ab) in the group allocation sheet
+  1262241473, // Jay Patel — marked (AB) in group F-G12
+  1272251328, // Abhijeet Laxmikant Hase — no group / case study assigned, marked AB
+  1272251414  // Nisarg Hiteshbhai Gajera — no group / case study assigned, marked AB
+  // Soham Ingle and Ajay Bembde were previously flagged but are now confirmed
+  // in groups B-G12 and F-G08 respectively per the updated master file — removed.
+];
+function C_defaultRecord(prn){
+  const isDefaultAbsent = C_DEFAULT_ABSENT_PRNS.includes(parseInt(prn));
+  return { attendance: isDefaultAbsent ? 'absent' : 'present', writtenMarks:'', vivaMarks:'', vivaLog:[], date:'' };
+}
+
+async function C_selectBatch(batch){
+  C_currentBatch = batch;
+  document.querySelectorAll('.batch-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('C_batchbtn_'+batch).classList.add('active');
+  document.getElementById('C_tableWrap').style.display = 'block';
+
+  // ONE network call loads every student's data for this batch at once
+  try{
+    const res = await window.storage.get(C_batchStorageKey(batch), true);
+    const blob = res ? JSON.parse(res.value) : { records: {}, date: '', groupUsedQuestions: {} };
+    C_BATCH_CACHE = blob.records || {};
+    C_BATCH_DATE = blob.date || '';
+    C_GROUP_USED_QUESTIONS = blob.groupUsedQuestions || {};
+  }catch(e){
+    C_BATCH_CACHE = {};
+    C_BATCH_DATE = '';
+    C_GROUP_USED_QUESTIONS = {};
+  }
+  document.getElementById('C_dateConductedInput').value = C_BATCH_DATE;
+  C_renderTable();
+}
+
+async function C_persistBatch(){
+  try{
+    await window.storage.set(C_batchStorageKey(C_currentBatch), JSON.stringify({ records: C_BATCH_CACHE, date: C_BATCH_DATE, groupUsedQuestions: C_GROUP_USED_QUESTIONS }), true);
+  }catch(e){ console.error('save failed', e); }
+}
+
+async function C_onDateChange(){
+  if(!C_currentBatch) return;
+  C_BATCH_DATE = document.getElementById('C_dateConductedInput').value;
+  await C_persistBatch();
+}
+
+function C_getRecord(prn){
+  return C_BATCH_CACHE[prn] || C_defaultRecord(prn);
+}
+
+/* ============ RENDER TABLE (fully synchronous — no per-student network calls) ============ */
+function C_renderTable(){
+  const tbody = document.getElementById('C_studentTbody');
+  const students = C_STUDENTS[C_currentBatch] || [];
+  const rows = students.map(s => ({ s, rec: C_getRecord(s.prn) }));
+  tbody.innerHTML = '';
+  rows.forEach(({s, rec}) => tbody.appendChild(C_buildRow(s, rec)));
+  C_updateStatStrip(rows);
+}
+
+function C_updateStatStrip(rows){
+  const strip = document.getElementById('C_statStrip');
+  const total = rows.length;
+  const present = rows.filter(r => r.rec.attendance !== 'absent').length;
+  const evaluated = rows.filter(r => r.rec.attendance==='absent' || (r.rec.writtenMarks!=='' && r.rec.vivaMarks!=='')).length;
+  const noGroup = rows.filter(r => r.s.noGroup).length;
+  const avg = rows.length ? (rows.reduce((a,r)=> a + C_totalMarks(r.rec), 0) / rows.length).toFixed(1) : '0.0';
+  strip.innerHTML = `
+    <div class="stat"><div class="num">${total}</div><div class="lbl">Students</div></div>
+    <div class="stat"><div class="num">${present}</div><div class="lbl">Present</div></div>
+    <div class="stat"><div class="num">${evaluated}</div><div class="lbl">Fully Evaluated</div></div>
+    <div class="stat"><div class="num">${avg}</div><div class="lbl">Avg / 10</div></div>
+    ${noGroup>0 ? `<div class="stat warn"><div class="num">${noGroup}</div><div class="lbl">No Case Study Assigned</div></div>` : ''}`;
+}
+
+function C_totalMarks(rec){
+  const attendanceMark = rec.attendance === 'absent' ? 0 : 3;
+  if(rec.attendance === 'absent') return 0; // absent = 0 overall, per instructor's rule
+  const w = parseFloat(rec.writtenMarks) || 0;
+  const v = parseFloat(rec.vivaMarks) || 0;
+  return attendanceMark + w + v;
+}
+
+function C_buildRow(s, rec){
+  const tr = document.createElement('tr');
+  tr.id = 'C_row_'+s.prn;
+  if(rec.attendance === 'absent') tr.classList.add('absent-row');
+
+  const nameTd = document.createElement('td');
+  let caseHtml = '';
+  if(s.noGroup){
+    caseHtml = `<span class="case-badge" style="color:var(--bad);border-color:var(--bad);background:rgba(248,113,113,0.08);">No group / case study assigned</span>`;
+  } else if(s.caseA){
+    caseHtml = `<span class="case-badge">${s.groupId} · Case ${s.caseA}: ${s.caseATitle}</span><span class="case-badge">Case ${s.caseB}: ${s.caseBTitle}</span>`;
+  }
+  nameTd.innerHTML = `<div class="stud-name">${s.name}
+      ${s.unconfirmed ? '<span class="tag unconfirmed-tag">confirm batch</span>' : ''}
+      ${s.isLeader ? '<span class="tag leader-tag">Leader</span>' : ''}
+    </div><div class="stud-prn">${s.prn}</div>${caseHtml}`;
+  tr.appendChild(nameTd);
+
+  const attTd = document.createElement('td');
+  attTd.innerHTML = `
+    <div class="attend-toggle">
+      <button class="attend-btn present ${rec.attendance!=='absent'?'active':''}" onclick="C_setAttendance('${s.prn}','present')">P</button>
+      <button class="attend-btn absent ${rec.attendance==='absent'?'active':''}" onclick="C_setAttendance('${s.prn}','absent')">A</button>
+    </div>
+    <div class="viva-score">${rec.attendance==='absent'?'0':'3'}/3 marks</div>`;
+  tr.appendChild(attTd);
+
+  const disabled = rec.attendance === 'absent';
+  tr.appendChild(C_marksCell(s.prn, 'C_writtenMarks', rec.writtenMarks, 4, null, null, null, disabled));
+
+  const vivaTd = document.createElement('td');
+  vivaTd.innerHTML = `
+    <select class="mark-select" id="C_viva_${s.prn}" ${disabled?'disabled':''} onchange="C_onMarkChange('${s.prn}')">
+      ${['', 0,1,2,3,4,5].map(v => `<option value="${v}" ${String(v)===String(rec.vivaMarks)?'selected':''}>${v===''?'—':v}</option>`).join('')}
+    </select>
+    <div><button class="viva-btn" ${disabled?'disabled':''} onclick="C_openViva(${s.prn})">Start MCQ Round</button></div>
+    <div class="viva-score" id="C_vivalog_${s.prn}">${rec.vivaLog && rec.vivaLog.length ? `Last: ${rec.vivaLog[rec.vivaLog.length-1].score}/3` : ''}</div>`;
+  tr.appendChild(vivaTd);
+
+  const totalTd = document.createElement('td');
+  totalTd.id = 'C_total_'+s.prn;
+  totalTd.className = 'total-cell';
+  C_renderTotal(totalTd, rec);
+  tr.appendChild(totalTd);
+
+  return tr;
+}
+
+function C_marksCell(prn, marksKey, marksVal, max, subKey, subVal, subLabel, disabled){
+  const td = document.createElement('td');
+  const opts = [''];
+  for(let i=0;i<=max;i++) opts.push(i);
+  let html = `
+    <select class="mark-select" id="${marksKey}_${prn}" ${disabled?'disabled':''} onchange="C_onMarkChange('${prn}')">
+      ${opts.map(v => `<option value="${v}" ${String(v)===String(marksVal)?'selected':''}>${v===''?'—':v}</option>`).join('')}
+    </select>`;
+  if(subKey){
+    html += `<div class="check-wrap">
+      <input type="checkbox" id="${subKey}_${prn}" ${subVal?'checked':''} ${disabled?'disabled':''} onchange="C_onMarkChange('${prn}')">
+      <label for="${subKey}_${prn}">${subLabel}</label>
+    </div>`;
+  }
+  td.innerHTML = html;
+  return td;
+}
+
+function C_renderTotal(td, rec){
+  const t = C_totalMarks(rec);
+  td.textContent = t.toFixed(1) + '/10';
+  td.className = 'total-cell ' + (t>=8 ? 'total-good' : t>=5 ? 'total-mid' : 'total-low');
+}
+
+async function C_setAttendance(prn, status){
+  const rec = C_getRecord(prn);
+  rec.attendance = status;
+  rec.date = document.getElementById('C_dateConductedInput').value || rec.date || '';
+  C_BATCH_CACHE[prn] = rec;
+  await C_persistBatch();
+  C_renderTable();
+}
+
+async function C_onMarkChange(prn){
+  const existing = C_getRecord(prn);
+  const rec = {
+    attendance: existing.attendance || 'present',
+    writtenMarks: document.getElementById('C_writtenMarks_'+prn).value,
+    vivaMarks: document.getElementById('C_viva_'+prn).value,
+    vivaLog: existing.vivaLog || [],
+    date: document.getElementById('C_dateConductedInput').value
+  };
+  C_BATCH_CACHE[prn] = rec;
+  await C_persistBatch();
+  const totalTd = document.getElementById('C_total_'+prn);
+  C_renderTotal(totalTd, rec);
+}
+
+/* ============ ADD STUDENT MANUALLY ============ */
+function C_addManualStudent(){
+  const name = prompt("Student name:");
+  if(!name) return;
+  const prn = prompt("Student PRN / Roll No.:");
+  if(!prn) return;
+  C_STUDENTS[C_currentBatch].push({prn: prn, name: name, unconfirmed: false, groupId:null, caseA:null, caseATitle:'', caseB:null, caseBTitle:'', isLeader:false, noGroup:true});
+  C_renderTable();
+}
+
+/* ============ CSV EXPORT ============ */
+async function C_exportCSV(){
+  const students = C_STUDENTS[C_currentBatch] || [];
+  let csv = "Date Conducted,PRN,Name,Attendance,Group ID,Case Study A,Case Study B,Attendance Mark (3),Written (4),MCQ Round (3),Total (10)\n";
+  for(const s of students){
+    const rec = C_getRecord(s.prn);
+    const t = C_totalMarks(rec);
+    const attMark = rec.attendance==='absent'?0:3;
+    csv += `${rec.date||''},${s.prn},"${s.name}",${rec.attendance},${s.groupId||''},"${s.caseA?('Case '+s.caseA+': '+s.caseATitle):''}","${s.caseB?('Case '+s.caseB+': '+s.caseBTitle):''}",${attMark},${rec.writtenMarks},${rec.vivaMarks},${t.toFixed(1)}\n`;
+  }
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `CCA1_${C_currentBatch}_marks.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ============ MCQ QUIZ ENGINE (5 marks) ============ */
+let C_vivaState = null;
+let C_vivaTimerHandle = null;
+
+function C_shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+function C_openViva(prn){
+  const student = (C_STUDENTS[C_currentBatch]||[]).find(s => String(s.prn)===String(prn));
+  if(!student) return;
+
+  // Pick 3 questions this student's groupmates haven't already been asked,
+  // so everyone in the same case-study group gets a different set.
+  const groupId = student.groupId;
+  const usedForGroup = groupId ? (C_GROUP_USED_QUESTIONS[groupId] || []) : [];
+  let pool = C_MCQ_BANK.filter(q => !usedForGroup.includes(q.q));
+  if(pool.length < 3){
+    // Ran out of fresh questions for this group (large group / small bank) —
+    // recycle the full bank rather than block the student from taking the quiz.
+    pool = C_MCQ_BANK;
+  }
+
+  const picked = C_shuffle(pool).slice(0,3);
+  const questions = picked.map(q => {
+    const optOrder = C_shuffle(q.opts.map((o,i)=>({text:o, isAns:i===q.ans})));
+    return {q: q.q, opts: optOrder};
+  });
+  C_vivaState = { prn, student, questions, selected: [null,null,null], timeLeft: 60 };
+
+  document.getElementById('C_vivaStudentName').textContent = `MCQ Round — ${student.name}`;
+  document.getElementById('C_vivaOverlay').classList.remove('hidden');
+  C_renderVivaBody();
+  if(C_vivaTimerHandle) clearInterval(C_vivaTimerHandle);
+  C_updateVivaTimerDisplay();
+  C_vivaTimerHandle = setInterval(()=>{
+    C_vivaState.timeLeft--;
+    C_updateVivaTimerDisplay();
+    if(C_vivaState.timeLeft<=0){
+      clearInterval(C_vivaTimerHandle);
+      C_finishViva();
+    }
+  },1000);
+}
+
+function C_updateVivaTimerDisplay(){
+  const el = document.getElementById('C_vivaTimer');
+  const m = Math.floor(C_vivaState.timeLeft/60), s = C_vivaState.timeLeft%60;
+  el.textContent = String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  el.classList.toggle('low', C_vivaState.timeLeft<=30);
+}
+
+function C_renderVivaBody(){
+  const body = document.getElementById('C_vivaBody');
+  let html = `<div class="sub" style="margin-bottom:14px;">Student selects the answer on screen. 3 random questions, 1 mark each.</div>`;
+  C_vivaState.questions.forEach((q, qi) => {
+    html += `<div class="q-card"><div class="q-text">${qi+1}. ${q.q}</div>`;
+    q.opts.forEach((o, oi) => {
+      const selected = C_vivaState.selected[qi]===oi;
+      html += `<div class="opt-row ${selected?'selected':''}" onclick="C_selectVivaOption(${qi},${oi})">
+        <input type="radio" name="vq${qi}" ${selected?'checked':''} readonly>
+        <span>${o.text}</span>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+  html += `<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
+      <button class="btn-ghost" onclick="C_closeViva()">Cancel</button>
+      <button class="btn-primary" onclick="C_finishViva()">Submit MCQ Round</button>
+    </div>`;
+  body.innerHTML = html;
+}
+
+function C_selectVivaOption(qi, oi){
+  C_vivaState.selected[qi] = oi;
+  C_renderVivaBody();
+}
+
+async function C_finishViva(){
+  // Score is calculated AND saved immediately here — this runs whether the
+  // student/teacher clicks Submit, or the timer simply runs out with nobody
+  // watching. Marks are never lost to a forgotten click.
+  if(C_vivaTimerHandle) clearInterval(C_vivaTimerHandle);
+  let score = 0;
+  C_vivaState.questions.forEach((q, qi) => {
+    const sel = C_vivaState.selected[qi];
+    if(sel!==null && q.opts[sel].isAns) score++;
+  });
+
+  const {prn} = C_vivaState;
+  const rec = C_getRecord(prn);
+  rec.vivaMarks = String(score);
+  rec.vivaLog = rec.vivaLog || [];
+  rec.vivaLog.push({score, time: new Date().toISOString(), autoSaved: true});
+
+  // Mark these questions as "used" for this student's group, so groupmates
+  // taking the quiz next don't get the same ones.
+  const groupId = C_vivaState.student.groupId;
+  if(groupId){
+    C_GROUP_USED_QUESTIONS[groupId] = C_GROUP_USED_QUESTIONS[groupId] || [];
+    C_vivaState.questions.forEach(q => {
+      if(!C_GROUP_USED_QUESTIONS[groupId].includes(q.q)) C_GROUP_USED_QUESTIONS[groupId].push(q.q);
+    });
+  }
+  C_BATCH_CACHE[prn] = rec;
+  await C_persistBatch();
+  C_renderTable();
+
+  let breakdownHtml = '';
+  C_vivaState.questions.forEach((q, qi) => {
+    const sel = C_vivaState.selected[qi];
+    const correctOpt = q.opts.find(o => o.isAns);
+    const wasCorrect = sel !== null && q.opts[sel].isAns;
+    const yourAnswerText = sel !== null ? q.opts[sel].text : '(no answer selected)';
+    breakdownHtml += `
+      <div class="q-card" style="text-align:left;">
+        <div class="q-text">${qi+1}. ${q.q}</div>
+        <div style="font-size:13px;color:${wasCorrect?'var(--good)':'var(--bad)'};margin-bottom:4px;">
+          Your answer: ${yourAnswerText} ${wasCorrect ? '✓' : '✕'}
+        </div>
+        ${!wasCorrect ? `<div style="font-size:13px;color:var(--good);">Correct answer: ${correctOpt.text}</div>` : ''}
+      </div>`;
+  });
+
+  const body = document.getElementById('C_vivaBody');
+  body.innerHTML = `<div class="viva-result">
+      <div class="sub">MCQ Round Score — saved automatically</div>
+      <div class="score">${score}<span style="font-size:22px;color:var(--muted);">/3</span></div>
+    </div>
+    <div style="margin-top:6px;">${breakdownHtml}</div>
+    <div style="display:flex;justify-content:center;margin-top:10px;">
+      <button class="btn-good" onclick="C_closeViva()">Close</button>
+    </div>`;
+}
+
+async function C_applyVivaScore(score){
+  // kept for backward compatibility; C_finishViva() now saves automatically
+  C_closeViva();
+  C_renderTable();
+}
+
+function C_closeViva(){
+  if(C_vivaTimerHandle) clearInterval(C_vivaTimerHandle);
+  document.getElementById('C_vivaOverlay').classList.add('hidden');
+  C_vivaState = null;
+}
+
+C_initStudents();
+</script>
+
+</div>
+
+<script>
+const GATE_HASH = "3d1e557b540ac045b3b327994a351f08a443f9216f9b2b8d3a0f42b58671ac83";
+async function gateSha256Hex(str){
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function checkGateCode(){
+  const code = document.getElementById('gateCodeInput').value;
+  const err = document.getElementById('gateError');
+  const hash = await gateSha256Hex(code);
+  if(hash !== GATE_HASH){
+    err.textContent = "Incorrect access code.";
+    return;
+  }
+  err.textContent = "";
+  document.getElementById('gateScreen').classList.add('hidden');
+  document.getElementById('landingScreen').classList.remove('hidden');
+}
+document.getElementById('gateCodeInput').addEventListener('keydown', function(e){
+  if(e.key === 'Enter') checkGateCode();
+});
+
+function launchApp(which){
+  document.getElementById('landingScreen').classList.add('hidden');
+  document.getElementById('backLink').classList.remove('hidden');
+  if(which === 'lca'){
+    document.getElementById('lcaApp').classList.remove('hidden');
+    document.getElementById('ccaApp').classList.add('hidden');
+  } else {
+    document.getElementById('ccaApp').classList.remove('hidden');
+    document.getElementById('lcaApp').classList.add('hidden');
+  }
+}
+function showLanding(){
+  document.getElementById('landingScreen').classList.remove('hidden');
+  document.getElementById('backLink').classList.add('hidden');
+  document.getElementById('lcaApp').classList.add('hidden');
+  document.getElementById('ccaApp').classList.add('hidden');
+}
+</script>
+
+</body>
+</html>
